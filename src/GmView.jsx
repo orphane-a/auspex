@@ -8,7 +8,7 @@ import { CloseIcon } from './FocusParts.jsx'
 
 // Tableau de bord MJ (ticket 99) : sur desktop, une grille qui tient dans la hauteur
 // de l'écran. Les actions restent à gauche, seules les listes défilent dans leur bloc.
-export default function GmView({ vals, onManageCharacters }) {
+export default function GmView({ vals, demo, onManageCharacters }) {
   const [copyState, setCopyState] = useState(null) // null | 'ok' | 'error'
 
   // L'API presse-papiers exige un contexte sécurisé : sur une IP du réseau local en
@@ -52,18 +52,42 @@ export default function GmView({ vals, onManageCharacters }) {
             Actions
           </h2>
           {vals.mjResults ? (
-            <button type="button" className="btn block" onClick={vals.startNewTest}>
+            <button type="button" className="btn ghost block" onClick={vals.startNewTest}>
               Nouveau test
             </button>
           ) : (
-            <button type="button" className="btn block" onClick={vals.openLaunch}>
+            <button type="button" className="btn ghost block" onClick={vals.openLaunch}>
               Ordonner un test
             </button>
           )}
-          <button type="button" className="btn ghost block" onClick={vals.openAttack}>
-            Lancer une attaque
+          {/* Ticket 107 : plus d'attaque isolée, tout passe par un combat en tours. */}
+          <button type="button" className="btn block" onClick={vals.cw.openSetup} disabled={vals.cw.live} aria-describedby={vals.cw.live ? 'combat-busy' : undefined}>
+            Lancer un combat
           </button>
+          {vals.cw.live && (
+            <p id="combat-busy" className="small-hint">
+              Un combat est déjà en cours.
+            </p>
+          )}
+          {/* Le scénario guidé de la démo scénarise encore ses attaques une par une. */}
+          {demo && (
+            <button type="button" className="btn ghost block" onClick={vals.openAttack}>
+              Lancer une attaque
+            </button>
+          )}
         </section>
+
+        {vals.cw.live && !vals.cw.windowOpen && (
+          <section className="block combat-card" aria-labelledby="h-combat-card">
+            <h2 id="h-combat-card" className="block-kicker">
+              Combat en cours
+            </h2>
+            <p>{vals.cw.pillText}</p>
+            <button type="button" className="btn block" onClick={vals.cw.restore}>
+              Revenir au combat
+            </button>
+          </section>
+        )}
 
         {vals.showAttackCard && <AttackLive vals={vals} />}
 

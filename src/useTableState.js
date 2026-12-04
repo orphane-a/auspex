@@ -14,6 +14,7 @@ import {
   attackRollDegreeLabel,
 } from './gameLogic'
 import { testThreshold, rollSummary, armorCells } from './explain'
+import { useCombat } from './useCombat'
 
 const MY_CHARACTER_KEY = 'auspex.myCharacterId'
 
@@ -79,7 +80,12 @@ export function useTableState() {
 
   const request = snapshot?.request ?? null
   const rolls = snapshot?.rolls ?? {}
-  const attack = snapshot?.attack ?? null
+  // Une attaque de combat (ticket 107) se joue dans la fenêtre de combat : les
+  // écrans d'attaque isolée ci-dessous ne suivent que les attaques hors combat
+  // (scénario guidé de la démo).
+  const rawAttack = snapshot?.attack ?? null
+  const attack = rawAttack && !rawAttack.combatId ? rawAttack : null
+  const cw = useCombat({ snapshot, myCharacterId })
   const characters = snapshot?.characters ?? []
   const npcs = snapshot?.npcs ?? []
   const availableSkills = snapshot?.availableSkills ?? []
@@ -665,6 +671,7 @@ export function useTableState() {
 
   return {
     loading: !snapshot,
+    cw,
     code,
     tableCode: code,
     // Ambiance de la table (ticket 100), appliquée au document par App.jsx.
