@@ -85,6 +85,11 @@ if (!tableStateColumns.includes('attack')) {
 if (!tableStateColumns.includes('ambiance')) {
   db.exec("ALTER TABLE table_state ADD COLUMN ambiance TEXT NOT NULL DEFAULT 'cyber'")
 }
+// Combat en tours (ticket 107) : participants, initiative, ordre, round, morts et
+// journal, en JSON à côté de `attack`. Vide pour une base existante : aucun combat.
+if (!tableStateColumns.includes('combat')) {
+  db.exec('ALTER TABLE table_state ADD COLUMN combat TEXT')
+}
 
 // Symmetric to a character's dodge_bonus (V3 §3/§4) — manual-only, never imported,
 // lets the MJ make a specific NPC (e.g. a boss) harder to hit despite the sheet
@@ -121,6 +126,7 @@ function rowToTableState(row) {
     // traitée comme terminée plutôt que lue avec la nouvelle forme attacker/defender.
     attack: attack && attack.attacker && attack.defender ? attack : null,
     ambiance: row.ambiance || 'cyber',
+    combat: row.combat ? JSON.parse(row.combat) : null,
   }
 }
 
@@ -152,6 +158,13 @@ export function setAttack(attack) {
   db.prepare('UPDATE table_state SET attack = ? WHERE id = 1').run(attack ? JSON.stringify(attack) : null)
 }
 
+// Combat en tours (ticket 107), indépendant de `attack` : la séquence d'attaque
+// en cours garde sa propre colonne, le combat référence son identifiant.
+export function setCombat(combat) {
+  ensureTableState()
+  db.prepare('UPDATE table_state SET combat = ? WHERE id = 1').run(combat ? JSON.stringify(combat) : null)
+}
+
 // Ends the current test (back to dashboard) and, when `full` is true, also wipes
 // the roster — used by "reset table" vs. just "start a new test".
 export function clearRequest() {
@@ -172,7 +185,7 @@ export function setAmbiance(ambiance) {
 export function resetTable(ambiance = 'cyber') {
   ensureTableState()
   const code = generateTableCode()
-  db.prepare('UPDATE table_state SET code = ?, request = NULL, rolls = ?, attack = NULL, ambiance = ? WHERE id = 1').run(code, '{}', ambiance)
+  db.prepare('UPDATE table_state SET code = ?, request = NULL, rolls = ?, attack = NULL, combat = NULL, ambiance = ? WHERE id = 1').run(code, '{}', ambiance)
   db.prepare('DELETE FROM characters').run()
   return getTableState()
 }
