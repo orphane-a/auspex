@@ -235,6 +235,17 @@ describe('tours de jeu', () => {
     await call('POST', '/table/attack', attackBody(anna, 'character', guard, 'npc'))
     expect((await call('POST', '/table/combat/skip')).status).toBe(409)
   })
+
+  it('passe le tour d’un joueur déconnecté dont on attend le jet, sans dégâts (exigence 16)', async () => {
+    fighting(['anna', 'guard'])
+    await call('POST', '/table/attack', attackBody(anna, 'character', guard, 'npc'))
+    connected.delete(anna.id)
+    const r = await call('POST', '/table/combat/skip')
+    expect(r.status).toBe(200)
+    expect(r.data.attack).toBeNull()
+    expect(active().name).toBe('Garde')
+    expect(db.getNpc(guard.id).pv.current).toBe(10)
+  })
 })
 
 describe('fin du combat', () => {

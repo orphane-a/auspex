@@ -143,7 +143,7 @@ function Journal({ view }) {
     <div className="cw-journal-wrap">
       <h3 className="cw-pane-title">Journal du combat</h3>
       <ul className="cw-journal" aria-label="Journal du combat" aria-live="polite">
-        {view.journal.slice(0, 10).map((line) => (
+        {view.journal.slice(0, 30).map((line) => (
           <li key={line.id} className={line.kind}>
             <span className="r">{line.round > 0 ? `Round ${line.round}` : 'Début'}</span>
             <span>{line.text}</span>
@@ -303,9 +303,9 @@ function WaitingNotice({ view, cw }) {
         <button type="button" className="btn ghost sm" onClick={cw.acknowledgeWait}>
           Attendre son retour
         </button>
-        {isTurn && !view.pendingAttack && (
+        {view.phase === 'fighting' && view.active && (
           <button type="button" className="btn ghost sm" onClick={cw.skipTurn} disabled={cw.busy}>
-            Passer son tour
+            {view.pendingAttack ? `Annuler l'attaque et passer le tour de ${view.active.name}` : 'Passer son tour'}
           </button>
         )}
         <button type="button" className="btn danger-ghost sm" onClick={cw.askAbandon}>
@@ -335,7 +335,7 @@ function TargetPicker({ view, cw }) {
               aria-checked={on}
               aria-disabled={!!refusal}
               className={`cw-tgt${on ? ' on' : ''}${t.dead ? ' dead' : ''}${refusal && !t.dead ? ' off' : ''}`}
-              onClick={() => cw.selectTarget(t.key)}
+              onClick={() => (refusal ? cw.refuseTarget(refusal) : cw.selectTarget(t.key))}
             >
               <span className="name">
                 {t.name} <Camp f={t} />
@@ -565,7 +565,7 @@ function AbandonConfirm({ view, cw }) {
         <h3 id="h-abandon">Abandonner le combat ?</h3>
         <p id="p-abandon">
           Le combat se termine pour tout le monde.
-          {view.pendingAttack ? ` L'attaque en cours${dodgePending ? ' et son esquive en attente' : ''} sera annulée, sans dégâts.` : ''} Les points de vie déjà perdus restent perdus.
+          {view.pendingAttack ? (dodgePending ? " L'attaque en cours et son esquive en attente seront annulées, sans dégâts." : " L'attaque en cours sera annulée, sans dégâts.") : ''} Les points de vie déjà perdus restent perdus.
         </p>
         <ErrorMsg>{cw.actionError}</ErrorMsg>
         <div className="cw-foot-actions">
@@ -585,6 +585,12 @@ export default function CombatWindow({ cw, role }) {
   const gm = role === 'mj'
   const view = cw.view
   const ref = useRef(null)
+  const bodyRef = useRef(null)
+  // Sur téléphone, l'action change en haut de la fenêtre : on y remonte à chaque étape.
+  const actionKey = `${view?.phase}:${view?.active?.key}:${view?.pendingAttack?.outcome ?? ''}:${view?.round}`
+  useEffect(() => {
+    bodyRef.current?.scrollTo?.({ top: 0 })
+  }, [actionKey])
 
   useEffect(() => {
     if (!cw.windowOpen) return
@@ -632,7 +638,7 @@ export default function CombatWindow({ cw, role }) {
           <CombatEnd view={view} cw={cw} />
         ) : (
           <>
-            <div className="cw-body">
+            <div className="cw-body" ref={bodyRef}>
               <div className="cw-pane cw-action-pane">
                 {view.phase === 'initiative' ? (
                   <InitiativeAction view={view} cw={cw} gm={gm} />
@@ -651,7 +657,7 @@ export default function CombatWindow({ cw, role }) {
                   Abandonner le combat
                 </button>
                 {view.fighting && view.active && (
-                  <button type="button" className="btn ghost sm" onClick={cw.skipTurn} disabled={cw.busy || !!view.pendingAttack}>
+                  <button type="button" className="btn ghost sm" onClick={cw.skipTurn} disabled={cw.busy || (!!view.pendingAttack && !view.waitingOn)}>
                     Passer le tour de {view.active.name}
                   </button>
                 )}

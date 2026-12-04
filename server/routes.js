@@ -426,7 +426,14 @@ export function createRoutes({ presence, buildSnapshot, autoRollDelayMs }) {
     if (!combat || combat.phase !== 'fighting') return res.status(409).json({ error: 'Aucun combat en cours.' })
     const attack = db.getTableState().attack
     if (attack && attack.combatId === combat.id && ['pending-attack-roll', 'pending-dodge'].includes(attack.outcome)) {
-      return res.status(409).json({ error: 'Une attaque est en cours : attendez sa fin pour passer le tour.' })
+      // Exception (exigence 16) : le joueur dont on attend le jet est déconnecté. La
+      // séquence est alors annulée sans dégâts, et le tour passe.
+      const side = attack.outcome === 'pending-attack-roll' ? attack.attacker : attack.defender
+      const awaited = side.type === 'character' ? db.getCharacter(side.id) : null
+      if (!awaited || awaited.fictional || presence.isConnected(awaited.id)) {
+        return res.status(409).json({ error: 'Une attaque est en cours : attendez sa fin pour passer le tour.' })
+      }
+      db.setAttack(null)
     }
     combats.skipTurn(combat)
     respondWithSnapshot(res, 200)

@@ -68,11 +68,14 @@ export function useCombat({ snapshot, myCharacterId }) {
   const firstPhase = useRef(true)
   useEffect(() => {
     if (firstPhase.current) {
+      if (!snapshot) return
       firstPhase.current = false
+      // Un combat déjà fini à l'ouverture de la page appartient au passé : pas d'écran de fin.
+      if (combat?.phase === 'ended') setClosedId(combat.id)
       return
     }
     if (phaseKey) setMinimized(false)
-  }, [phaseKey])
+  }, [phaseKey, !!snapshot])
 
   // Le joueur dont on attend l'action voit la fenêtre se rouvrir d'elle même.
   const needsMe = !!view?.needsMe
@@ -225,7 +228,7 @@ export function useCombat({ snapshot, myCharacterId }) {
     showSetup: setupOpen && !live && windowOpen,
     showPill: !!view && !windowOpen && !hiddenEnd,
     pillText: combatPillText(view),
-    pillMine: needsMe,
+    pillMine: needsMe || !!view?.myTurn,
     openSetup,
     restore: () => setMinimized(false),
     close,
@@ -245,6 +248,10 @@ export function useCombat({ snapshot, myCharacterId }) {
       setActionError('')
     },
     targetRefusal,
+    refuseTarget: (text) => {
+      setTargetKey(null)
+      setActionError(text)
+    },
     weaponName,
     selectWeapon: (name) => {
       setWeaponName(name)
