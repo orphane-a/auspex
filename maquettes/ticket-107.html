@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Auspex, maquette du ticket 107 : tunnel de combat</title>
+<title>Auspex, maquette du ticket 107 : tunnel de combat en fenêtre</title>
 <style>
 /* Jetons de l'ambiance Cyber (src/styles.css, :root). Les autres ambiances surchargent les mêmes variables. */
 :root{
@@ -118,6 +118,7 @@ button{font:inherit}
 .fighter.dead .name{color:var(--text-2);text-decoration:line-through}
 .dead-tag{font-size:12px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:4px;color:var(--danger-strong);background:var(--danger-bg);border-radius:6px;padding:1px 8px}
 .fighter.dead .pv-fill{background:var(--danger)}
+.fighter.dead .name .dead-tag{display:inline-block;text-decoration:none}
 .fighter .ini{font-family:var(--mono);font-size:13px;color:var(--text-2)}
 .fighter .ini strong{color:var(--text);font-size:15px}
 .wait{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--text-2)}
@@ -211,6 +212,65 @@ button{font:inherit}
 .vp-375 .end .focus-title{font-size:26px}
 .vp-375 .two-cols{grid-template-columns:1fr}
 .vp-375 .btn.big{min-width:0;width:100%}
+
+/* Révision après le commentaire de conception : tout le tunnel vit dans une fenêtre de combat (popin) */
+.cw{width:100%;max-width:1120px;background:var(--surface);border:2px solid var(--border-strong);border-radius:var(--radius);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.cw-head{display:flex;align-items:center;gap:16px;padding:10px 12px 10px 20px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.cw-head h2{margin:0;font-size:20px;display:flex;align-items:center;gap:10px}
+.cw-head .grow{flex:1}
+.stepper{list-style:none;margin:0;padding:0;display:flex;gap:4px;align-items:center;font-size:14px}
+.stepper li{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;color:var(--text-2)}
+.stepper li .n{font-family:var(--mono);font-weight:600;width:22px;height:22px;border-radius:50%;border:1px solid var(--border-strong);display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+.stepper li.done .n{background:var(--border-strong);color:var(--text-strong);border-color:var(--border-strong)}
+.stepper li.now{background:var(--surface-2);color:var(--text);font-weight:600}
+.stepper li.now .n{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.stepper .sep{width:16px;height:1px;background:var(--border-strong);padding:0;border-radius:0}
+.icon-btn{flex:none;min-width:44px;height:44px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border-strong);background:transparent;color:var(--text);display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-size:15px;font-weight:500}
+.cw-body{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;padding:16px 20px;align-items:start}
+.cw-body.single{grid-template-columns:1fr}
+.cw-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px 12px;border-top:1px solid var(--border);flex-wrap:wrap}
+.pane{display:flex;flex-direction:column;gap:10px;min-width:0}
+.pane-title{margin:0;font-size:14px;font-weight:600;color:var(--text-2);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.act{background:var(--bg);border:2px solid var(--accent);border-radius:var(--radius);padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.act.idle{border:1px solid var(--border)}
+.act h3{margin:0;font-size:22px;line-height:1.2}
+.act .lead{margin:0;font-size:16px}
+.act-step{margin:0;font-size:13px;font-weight:600;color:var(--text-2)}
+.targets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tgt{min-height:56px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);text-align:left;cursor:pointer;font-size:15px}
+.tgt.on{border:2px solid var(--accent);background:var(--surface-2);padding:7px 11px}
+.tgt.dead{border-style:dashed;color:var(--text-2);cursor:not-allowed;text-decoration:line-through}
+.tgt .pv{width:100%}
+.tgt .pv-track{height:6px}
+.tgt .pv-val{font-size:13px}
+.kbd-hint{margin:0;font-size:13px;color:var(--text-2)}
+.order.compact .fighter{grid-template-columns:28px minmax(0,1fr) 150px;padding:8px 10px}
+.order.compact .fighter.active{padding:7px 9px}
+.mine{font-size:12px;font-weight:600;color:var(--text-strong);background:#2f5fb8;border-radius:6px;padding:1px 8px}
+.ini-pill{font-family:var(--mono);font-size:13px;color:var(--text-2);white-space:nowrap}
+.ini-pill strong{color:var(--text);font-size:15px}
+/* Bandeau de reprise quand la fenêtre est réduite */
+.cpill{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 6px 0 14px;border-radius:999px;background:var(--surface-2);border:2px solid var(--accent);color:var(--text);font-size:15px;font-weight:500;cursor:pointer}
+.cpill .go{background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:4px 12px;font-weight:600;font-size:14px}
+.cpill.me{background:var(--accent);color:var(--accent-ink)}
+.cpill.me .go{background:var(--accent-ink);color:var(--accent)}
+.dock{position:absolute;left:12px;right:12px;bottom:12px;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;background:var(--surface-2);border:2px solid var(--accent);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.dock p{margin:0;flex:1;font-size:14px;line-height:1.3}
+.dock strong{display:block;font-size:15px}
+.dim{opacity:.35;pointer-events:none;filter:saturate(.6)}
+.layer{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--overlay)}
+.vp-375 .layer{padding:0;align-items:stretch}
+.vp-375 .cw{border-radius:0;border:none;max-width:none;height:100%}
+.vp-375 .cw-head{padding:8px 8px 8px 16px}
+.vp-375 .cw-body{grid-template-columns:1fr;padding:12px 16px}
+.vp-375 .cw-foot{padding:10px 16px 14px}
+.vp-375 .targets{grid-template-columns:1fr}
+.vp-375 .order.compact .fighter{grid-template-columns:24px minmax(0,1fr)}
+.vp-375 .order.compact .fighter .pv,.vp-375 .order.compact .fighter .ini-pill{grid-column:2}
+.mini-step{margin:0;font-size:13px;color:var(--text-2);font-family:var(--mono)}
+.confirm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(2,6,4,.7)}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+@media (max-width:900px){.grid-2{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -222,470 +282,538 @@ button{font:inherit}
     <symbol id="ico-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
     <symbol id="ico-skull" viewBox="0 0 16 16"><path d="M8 2a5 5 0 0 0-5 5c0 1.8.9 3 2 3.6V13h6v-2.4c1.1-.6 2-1.8 2-3.6a5 5 0 0 0-5-5z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="6" cy="7.5" r="1" fill="currentColor"/><circle cx="10" cy="7.5" r="1" fill="currentColor"/></symbol>
     <symbol id="ico-sword" viewBox="0 0 24 24"><path d="M14.5 3H21v6.5L10 20.5 3.5 14z M6 17l-3 3M8 13l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="ico-min" viewBox="0 0 16 16"><path d="M3 12h10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="ico-flag" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8l-1.5 3 1.5 3h-8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="ico-skip" viewBox="0 0 16 16"><path d="M3 3l6 5-6 5zM12 3v10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="ico-die" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="5.8" cy="5.8" r="1" fill="currentColor"/><circle cx="10.2" cy="10.2" r="1" fill="currentColor"/><circle cx="8" cy="8" r="1" fill="currentColor"/></symbol>
   </defs>
 </svg>
 
 <div class="doc">
   <header class="doc-head">
-    <h1>Ticket 107 : tunnel de combat</h1>
-    <p>Les attaques isolées disparaissent. Le MJ lance un combat, choisit les participants, chacun lance son initiative, puis les attaques se jouent tour par tour dans l'ordre figé. Tous les joueurs suivent le combat et les PV en direct. Le combat s'arrête quand tous les PNJ sont morts, ou par abandon.</p>
-    <p>Ambiance Cyber, jetons et composants existants de <span class="mono">src/styles.css</span> : blocs, modales à pied fixe, barres de PV, étapes de la séquence d'attaque. Nouveaux composants : ordre de jeu, ligne de combattant (active, en attente, morte), journal du combat, écran de fin.</p>
-    <p>Données d'exemple : Djoko (Agilité 48) et Vex Morrow (Agilité 41) contre un cultiste armé (Agilité 30) et un marine renégat (Agilité 45). Initiative = 1d10 + chiffre des dizaines de l'Agilité.</p>
+    <h1>Ticket 107 : tunnel de combat (version 2)</h1>
+    <p>Révision après le commentaire de conception du 4 décembre. Tout le combat se joue dans une <strong>fenêtre de combat</strong> qui s'ouvre par dessus la vue MJ ou Joueur. On peut la réduire à tout moment : un bandeau « Combat en cours » reste alors dans l'en tête et la rouvre d'un clic. Elle se rouvre aussi toute seule pour le joueur à qui l'on demande un jet.</p>
+    <p>Règle de confidentialité : les joueurs ne voient jamais le chiffre d'une caractéristique ou d'une compétence, ni les seuils, ni les bonus, ni les totaux d'initiative. Ils voient leur dé, leur place dans l'ordre, les PV et le résultat des attaques. Le MJ voit tout.</p>
+    <p>Ergonomie : une seule fenêtre au lieu de modales en cascade, l'étape en cours toujours visible en haut, le choix de la cible et de l'arme directement dans le tour du combattant actif (plus de deuxième modale), une action principale par écran, et les actions secondaires (passer le tour, abandonner) toujours à la même place.</p>
+    <p>Données d'exemple : Djoko et Vex Morrow (PJ) contre un cultiste armé et un marine renégat (PNJ). Sœur Ilse est connectée mais ne combat pas.</p>
     <nav class="toc" aria-label="Écrans de la maquette">
-      <a href="#e1">1. Vue MJ, hors combat</a><br>
-      <a href="#e2">2. Participants, cas nominal</a><br>
-      <a href="#e3">3. Participants, erreur</a><br>
-      <a href="#e4">4. MJ, initiative en cours</a><br>
-      <a href="#e5">5. Joueur, lancer son initiative</a><br>
-      <a href="#e6">6. MJ, round 1 et attaque</a><br>
-      <a href="#e7">7. Modale d'attaque verrouillée</a><br>
-      <a href="#e8">8. Joueur, à vous de jouer</a><br>
-      <a href="#e9">9. Joueur spectateur, mort d'un PNJ</a><br>
-      <a href="#e10">10. MJ, joueur déconnecté</a><br>
-      <a href="#e11">11. Abandon avec confirmation</a><br>
-      <a href="#e12">12. Fins de combat</a><br>
-      <a href="#e13">13. Chargement et refus serveur</a><br>
-      <a href="#e14">14. Téléphone, 375 px</a>
+      <a href="#e1">1. MJ, hors combat</a><br>
+      <a href="#e2">2. Étape participants</a><br>
+      <a href="#e3">3. Participants, erreur et vide</a><br>
+      <a href="#e4">4. Étape initiative, MJ</a><br>
+      <a href="#e5">5. Étape initiative, joueurs</a><br>
+      <a href="#e6">6. MJ, tour d'un PJ</a><br>
+      <a href="#e7">7. MJ, tour d'un PNJ et esquive</a><br>
+      <a href="#e8">8. Fenêtre réduite et reprise</a><br>
+      <a href="#e9">9. Joueur, à vous de jouer</a><br>
+      <a href="#e10">10. Joueur spectateur, mort</a><br>
+      <a href="#e11">11. Joueur déconnecté</a><br>
+      <a href="#e12">12. Abandon</a><br>
+      <a href="#e13">13. Fins de combat</a><br>
+      <a href="#e14">14. Chargement et refus</a><br>
+      <a href="#e15">15. Téléphone, 375 px</a>
     </nav>
   </header>
 
   <!-- 1 -->
   <section class="screen" aria-labelledby="e1">
-    <h2 id="e1">1. Vue MJ, hors combat : le bouton « Lancer un combat » remplace l'attaque isolée</h2>
-    <p class="note">Dans le bloc Actions, « Lancer une attaque » devient « Lancer un combat ». Aucun autre point d'entrée ne lance d'attaque. Le reste de la vue MJ ne change pas. État vide : sans PNJ importé, le bouton reste actif et la modale explique quoi faire (écran 3).</p>
+    <h2 id="e1">1. Vue MJ, hors combat : « Lancer un combat » remplace l'attaque isolée</h2>
+    <p class="note">Le bouton d'attaque isolée disparaît. « Lancer un combat » devient l'action principale du bloc Actions, à côté de « Ordonner un test ». Il ouvre la fenêtre de combat sur l'étape participants.</p>
     <div class="scroll-x"><div class="vp vp-desk">
       <header class="top"><div class="brand"><svg width="32" height="32" aria-hidden="true"><use href="#logo"/></svg><div><p class="brand-title">AUSPEX</p><p class="brand-sub">Maître de jeu</p></div></div><span class="online"><span class="dot" aria-hidden="true"></span>En ligne</span></header>
-      <main class="gm-grid">
+      <div class="gm-grid">
         <div class="col">
           <section class="block code-card"><div><h3 class="code-label">Code d'accès de la table</h3><p class="code-value">HK-3527</p></div><div style="display:flex;gap:8px"><button class="btn sm" type="button">Copier</button><button class="btn ghost sm" type="button">Personnages</button></div></section>
-          <section class="block pad"><h3 class="block-kicker">Actions</h3><button class="btn block" type="button">Ordonner un test</button><button class="btn ghost block" type="button"><svg width="20" height="20" aria-hidden="true"><use href="#ico-sword"/></svg>Lancer un combat</button></section>
+          <section class="block pad"><h3 class="block-kicker">Actions</h3><button class="btn ghost block" type="button">Ordonner un test</button><button class="btn block" type="button"><svg width="20" height="20" aria-hidden="true"><use href="#ico-sword"/></svg>Lancer un combat</button></section>
           <section class="block pad"><h3 class="block-kicker">Dernier test</h3><p style="margin:0;font-size:15px">Vigilance : 2 réussites sur 2</p></section>
         </div>
-        <section class="block"><div class="block-head"><h2>Joueurs</h2><p><strong>2</strong> présents sur 3</p></div>
+        <section class="block"><div class="block-head"><h2>Joueurs</h2><p><strong>3</strong> présents sur 3</p></div>
           <div class="block-body">
-            <div class="fighter" style="grid-template-columns:minmax(0,1fr) 190px"><div class="who"><span class="name">Djoko</span><span class="meta">Maître stellaire, connecté</span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">130<span> / 130</span></span></div></div>
-            <div class="fighter" style="grid-template-columns:minmax(0,1fr) 190px"><div class="who"><span class="name">Vex Morrow</span><span class="meta">Arbitrator, connecté</span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">34<span> / 34</span></span></div></div>
-            <div class="fighter" style="grid-template-columns:minmax(0,1fr) 190px"><div class="who"><span class="name">Sœur Ilse <span class="tag-off">Non connecté</span></span><span class="meta">Sororitas</span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">28<span> / 28</span></span></div></div>
+            <div class="last"><span style="font-weight:600">Djoko</span><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">130<span> / 130</span></span></div></div>
+            <div class="last"><span style="font-weight:600">Vex Morrow</span><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">34<span> / 34</span></span></div></div>
+            <div class="last"><span style="font-weight:600">Sœur Ilse</span><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">38<span> / 38</span></span></div></div>
           </div></section>
         <section class="block"><div class="block-head"><h2>PNJ en jeu</h2><p><strong>3</strong> actifs</p></div>
           <div class="block-body">
-            <div class="fighter" style="grid-template-columns:minmax(0,1fr) 190px"><div class="who"><span class="name">Cultiste armé</span><span class="meta">Autopistolet, esquive 30</span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">12<span> / 12</span></span></div></div>
-            <div class="fighter" style="grid-template-columns:minmax(0,1fr) 190px"><div class="who"><span class="name">Garde impérial</span><span class="meta">Fusil laser, esquive 35</span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">15<span> / 15</span></span></div></div>
-            <div class="fighter" style="grid-template-columns:minmax(0,1fr) 190px"><div class="who"><span class="name">Marine renégat</span><span class="meta">Bolter, esquive 45</span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">40<span> / 40</span></span></div></div>
+            <div class="last"><span style="font-weight:600">Cultiste armé</span><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">12<span> / 12</span></span></div></div>
+            <div class="last"><span style="font-weight:600">Garde impérial</span><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">15<span> / 15</span></span></div></div>
+            <div class="last"><span style="font-weight:600">Marine renégat</span><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">40<span> / 40</span></span></div></div>
           </div></section>
-      </main>
+      </div>
     </div></div>
-    <ul class="legend"><li>Remplace <span class="mono">openAttack</span> par <span class="mono">openCombat</span> dans GmView.jsx</li><li>Icône d'épée en SVG en ligne, décorative</li></ul>
   </section>
 
   <!-- 2 -->
   <section class="screen" aria-labelledby="e2">
-    <h2 id="e2">2. Étape 1, participants : cas nominal</h2>
-    <p class="note">Modale large au même gabarit que « Engager le combat » : en tête, corps qui défile, pied fixe avec récapitulatif et bouton. Deux listes de cases à cocher. Un PJ non connecté et non fictif est grisé, en pointillés, non cochable. Un PNJ à 0 PV n'est pas proposé. Le bouton reste actif : la validation explique ce qui manque (écran 3).</p>
+    <h2 id="e2">2. Fenêtre de combat, étape 1 : participants (MJ)</h2>
+    <p class="note">Les trois étapes sont annoncées en haut de la fenêtre. Deux colonnes, PJ et PNJ, avec des cases larges. Raccourcis « Tout cocher » par colonne. Le résumé du pied dit ce qui va se passer. Un PJ déconnecté ne peut pas être coché, avec la raison. Le MJ voit l'Agilité pour anticiper l'ordre.</p>
     <div class="scroll-x"><div class="vp vp-desk">
-      <div class="stage">
-        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="m2">
-          <div class="modal-head"><h2 id="m2">Lancer un combat</h2><button class="close-x" type="button" aria-label="Fermer"><svg width="16" height="16" aria-hidden="true"><use href="#ico-x"/></svg></button></div>
-          <div class="modal-body">
-            <p class="summary">Étape 1 sur 2 : choisissez les combattants. L'initiative sera lancée ensuite.</p>
-            <div class="two">
-              <fieldset class="field"><legend><span class="n">1</span> Personnages joueurs <span class="hint">Au moins un.</span></legend>
+      <header class="top"><div class="brand"><svg width="32" height="32" aria-hidden="true"><use href="#logo"/></svg><div><p class="brand-title">AUSPEX</p><p class="brand-sub">Maître de jeu</p></div></div><span class="online"><span class="dot" aria-hidden="true"></span>En ligne</span></header>
+      <div style="flex:1;position:relative">
+        <div class="layer">
+          <div class="cw" role="dialog" aria-modal="true" aria-labelledby="m2">
+            <div class="cw-head">
+              <h2 id="m2"><svg width="22" height="22" aria-hidden="true"><use href="#ico-sword"/></svg>Nouveau combat</h2>
+              <ol class="stepper" aria-label="Étapes du combat"><li class="now" aria-current="step"><span class="n">1</span>Participants</li><li class="sep" aria-hidden="true"></li><li><span class="n">2</span>Initiative</li><li class="sep" aria-hidden="true"></li><li><span class="n">3</span>Combat</li></ol>
+              <span class="grow"></span>
+              <button class="close-x" type="button" aria-label="Fermer sans lancer de combat"><svg width="16" height="16" aria-hidden="true"><use href="#ico-x"/></svg></button>
+            </div>
+            <div class="cw-body" style="grid-template-columns:1fr 1fr">
+              <fieldset class="field"><legend>Personnages joueurs <span class="hint">2 sur 3 cochés</span></legend>
                 <div class="checks">
-                  <label class="check on"><input type="checkbox" checked><span><span class="nm">Djoko</span><span class="sub">Agilité 48, 130 points de vie</span></span></label>
-                  <label class="check on"><input type="checkbox" checked><span><span class="nm">Vex Morrow</span><span class="sub">Agilité 41, 34 points de vie</span></span></label>
-                  <label class="check dis"><input type="checkbox" disabled><span><span class="nm">Sœur Ilse <span class="tag-off">Non connecté</span></span><span class="sub">Elle ne pourrait pas lancer ses dés.</span></span></label>
+                  <label class="check on"><input type="checkbox" checked><span><span class="nm">Djoko</span><span class="sub">Agilité 48, 130 PV, connecté</span></span></label>
+                  <label class="check on"><input type="checkbox" checked><span><span class="nm">Vex Morrow <span class="badge-fictif">Fictif</span></span><span class="sub">Agilité 41, 34 PV, jets automatiques</span></span></label>
+                  <label class="check"><input type="checkbox"><span><span class="nm">Sœur Ilse</span><span class="sub">Agilité 36, 38 PV, connectée</span></span></label>
+                  <label class="check dis"><input type="checkbox" disabled><span><span class="nm">Kael Varn <span class="tag-off">Hors ligne</span></span><span class="sub">Il doit rejoindre la table pour combattre.</span></span></label>
                 </div>
+                <button class="btn ghost sm" type="button" style="align-self:flex-start">Cocher tous les joueurs connectés</button>
               </fieldset>
-              <fieldset class="field"><legend><span class="n">2</span> Personnages non joueurs <span class="hint">Au moins un.</span></legend>
+              <fieldset class="field"><legend>Personnages non joueurs <span class="hint">2 sur 3 cochés</span></legend>
                 <div class="checks">
-                  <label class="check on"><input type="checkbox" checked><span><span class="nm">Cultiste armé</span><span class="sub">Agilité 30, 12 points de vie</span></span></label>
-                  <label class="check"><input type="checkbox"><span><span class="nm">Garde impérial</span><span class="sub">Agilité 33, 15 points de vie</span></span></label>
-                  <label class="check on"><input type="checkbox" checked><span><span class="nm">Marine renégat</span><span class="sub">Agilité 45, 40 points de vie</span></span></label>
+                  <label class="check on"><input type="checkbox" checked><span><span class="nm">Cultiste armé</span><span class="sub">Agilité 30, 12 PV</span></span></label>
+                  <label class="check"><input type="checkbox"><span><span class="nm">Garde impérial</span><span class="sub">Agilité 33, 15 PV</span></span></label>
+                  <label class="check on"><input type="checkbox" checked><span><span class="nm">Marine renégat</span><span class="sub">Agilité 45, 40 PV</span></span></label>
                 </div>
+                <button class="btn ghost sm" type="button" style="align-self:flex-start">Cocher tous les PNJ</button>
               </fieldset>
             </div>
-            <p class="msg-info">L'initiative des PNJ est lancée automatiquement. Chaque joueur coché lance la sienne depuis son écran.</p>
+            <div class="cw-foot">
+              <p class="summary"><strong>2 personnages joueurs</strong> contre <strong>2 PNJ</strong>. Les PNJ et Vex Morrow lancent leur initiative tout de suite, Djoko la lance depuis son écran.</p>
+              <div style="display:flex;gap:8px"><button class="btn ghost" type="button">Annuler</button><button class="btn" type="button">Passer à l'initiative</button></div>
+            </div>
           </div>
-          <div class="modal-foot"><div class="foot-row"><p class="summary" aria-live="polite"><strong>2 personnages joueurs</strong> contre <strong>2 personnages non joueurs</strong>.</p><button class="btn" type="button">Lancer l'initiative</button></div></div>
         </div>
       </div>
     </div></div>
-    <ul class="legend"><li>Cases natives (input type checkbox) dans un label : clic sur toute la ligne</li><li>Un PJ fictif reste cochable, avec son badge « Fictif »</li></ul>
   </section>
 
   <!-- 3 -->
   <section class="screen" aria-labelledby="e3">
-    <h2 id="e3">3. Étape 1, participants : erreurs et état vide</h2>
-    <p class="note">À gauche, le MJ valide sans PNJ coché : le message d'erreur s'affiche dans le pied, au même endroit que les erreurs de la modale d'attaque. À droite, aucun PNJ importé : la liste propose d'aller à l'écran Personnages.</p>
-    <div class="row">
-      <div class="scroll-x"><div class="vp" style="width:660px">
-        <div class="stage" style="min-height:560px">
-          <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="m3">
-            <div class="modal-head"><h2 id="m3">Lancer un combat</h2><button class="close-x" type="button" aria-label="Fermer"><svg width="16" height="16" aria-hidden="true"><use href="#ico-x"/></svg></button></div>
-            <div class="modal-body">
-              <div class="two">
-                <fieldset class="field"><legend><span class="n">1</span> Personnages joueurs</legend><div class="checks"><label class="check on"><input type="checkbox" checked><span><span class="nm">Djoko</span><span class="sub">Agilité 48</span></span></label><label class="check on"><input type="checkbox" checked><span><span class="nm">Vex Morrow</span><span class="sub">Agilité 41</span></span></label></div></fieldset>
-                <fieldset class="field"><legend><span class="n">2</span> Personnages non joueurs</legend><div class="checks"><label class="check"><input type="checkbox"><span><span class="nm">Cultiste armé</span><span class="sub">Agilité 30</span></span></label><label class="check"><input type="checkbox"><span><span class="nm">Marine renégat</span><span class="sub">Agilité 45</span></span></label></div></fieldset>
-              </div>
-            </div>
-            <div class="modal-foot">
-              <p class="msg-error" role="alert"><svg width="16" height="16" aria-hidden="true"><use href="#ico-err"/></svg>Choisissez au moins un personnage joueur et un personnage non joueur.</p>
-              <div class="foot-row"><p class="summary"><strong>2 personnages joueurs</strong>, aucun personnage non joueur.</p><button class="btn" type="button">Lancer l'initiative</button></div>
-            </div>
-          </div>
+    <h2 id="e3">3. Participants : erreur et état vide</h2>
+    <p class="note">À gauche, validation sans PNJ : le message reste près du bouton, la colonne vide est soulignée. À droite, aucun PNJ importé : la colonne explique quoi faire et le bouton reste désactivé.</p>
+    <div class="grid-2">
+      <div class="cw" role="dialog" aria-labelledby="m3">
+        <div class="cw-head"><h2 id="m3">Nouveau combat</h2><span class="grow"></span><span class="mini-step">Étape 1 sur 3</span></div>
+        <div class="cw-body" style="grid-template-columns:1fr 1fr">
+          <fieldset class="field"><legend>Personnages joueurs</legend><div class="checks"><label class="check on"><input type="checkbox" checked><span><span class="nm">Djoko</span></span></label><label class="check on"><input type="checkbox" checked><span><span class="nm">Vex Morrow</span></span></label></div></fieldset>
+          <fieldset class="field"><legend style="color:var(--danger)">Personnages non joueurs <span class="hint">aucun coché</span></legend><div class="checks"><label class="check" style="border-color:var(--danger-border)"><input type="checkbox"><span><span class="nm">Cultiste armé</span></span></label><label class="check" style="border-color:var(--danger-border)"><input type="checkbox"><span><span class="nm">Marine renégat</span></span></label></div></fieldset>
         </div>
-      </div></div>
-      <div class="scroll-x"><div class="vp" style="width:660px">
-        <div class="stage" style="min-height:560px">
-          <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="m3b">
-            <div class="modal-head"><h2 id="m3b">Lancer un combat</h2><button class="close-x" type="button" aria-label="Fermer"><svg width="16" height="16" aria-hidden="true"><use href="#ico-x"/></svg></button></div>
-            <div class="modal-body">
-              <div class="two">
-                <fieldset class="field"><legend><span class="n">1</span> Personnages joueurs</legend><div class="checks"><label class="check on"><input type="checkbox" checked><span><span class="nm">Djoko</span><span class="sub">Agilité 48</span></span></label></div></fieldset>
-                <fieldset class="field"><legend><span class="n">2</span> Personnages non joueurs</legend><p class="summary">Aucun PNJ importé. Ajoutez en depuis l'écran Personnages pour lancer un combat.</p><button class="btn ghost sm" type="button">Ouvrir l'écran Personnages</button></fieldset>
-              </div>
-            </div>
-            <div class="modal-foot"><div class="foot-row"><p class="summary">Il faut au moins un personnage non joueur.</p><button class="btn" type="button" disabled>Lancer l'initiative</button></div></div>
-          </div>
+        <div class="cw-foot" style="flex-direction:column;align-items:stretch">
+          <p class="msg-error" role="alert"><svg width="16" height="16" aria-hidden="true"><use href="#ico-err"/></svg>Choisissez au moins un personnage joueur et un personnage non joueur.</p>
+          <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn ghost" type="button">Annuler</button><button class="btn" type="button">Passer à l'initiative</button></div>
         </div>
-      </div></div>
+      </div>
+      <div class="cw" role="dialog" aria-labelledby="m3b">
+        <div class="cw-head"><h2 id="m3b">Nouveau combat</h2><span class="grow"></span><span class="mini-step">Étape 1 sur 3</span></div>
+        <div class="cw-body" style="grid-template-columns:1fr 1fr">
+          <fieldset class="field"><legend>Personnages joueurs</legend><div class="checks"><label class="check on"><input type="checkbox" checked><span><span class="nm">Djoko</span></span></label></div></fieldset>
+          <fieldset class="field"><legend>Personnages non joueurs</legend><p class="msg-info">Aucun PNJ en jeu. Importez des PNJ depuis le bouton « Personnages » pour lancer un combat.</p><button class="btn ghost sm" type="button" style="align-self:flex-start">Importer des PNJ</button></fieldset>
+        </div>
+        <div class="cw-foot"><span></span><div style="display:flex;gap:8px"><button class="btn ghost" type="button">Annuler</button><button class="btn" type="button" disabled>Passer à l'initiative</button></div></div>
+      </div>
     </div>
   </section>
 
   <!-- 4 -->
   <section class="screen" aria-labelledby="e4">
-    <h2 id="e4">4. Étape 2, initiative : vue MJ, en direct</h2>
-    <p class="note">Le panneau de combat prend la place des listes Joueurs et PNJ (deux colonnes, comme les résultats d'un test). Les jets des PNJ sont faits dès la validation. Les jets reçus s'affichent, ceux qui manquent montrent « En attente du jet ». Le combat démarre tout seul quand le dernier jet arrive. Dans la colonne de gauche, le bloc Actions laisse place au pilotage du combat.</p>
+    <h2 id="e4">4. Étape 2, initiative : vue MJ en direct</h2>
+    <p class="note">Les jets arrivent en direct et la liste se trie au fur et à mesure. Le MJ voit le détail (dé plus bonus d'Agilité). Le jet manquant est en tête de liste avec un rappel. Le combat démarre tout seul quand le dernier jet arrive, sans clic supplémentaire.</p>
     <div class="scroll-x"><div class="vp vp-desk">
       <header class="top"><div class="brand"><svg width="32" height="32" aria-hidden="true"><use href="#logo"/></svg><div><p class="brand-title">AUSPEX</p><p class="brand-sub">Maître de jeu</p></div></div><span class="online"><span class="dot" aria-hidden="true"></span>En ligne</span></header>
-      <main class="gm-grid">
-        <div class="col">
-          <section class="block code-card"><div><h3 class="code-label">Code d'accès de la table</h3><p class="code-value">HK-3527</p></div><div style="display:flex;gap:8px"><button class="btn sm" type="button">Copier</button><button class="btn ghost sm" type="button">Personnages</button></div></section>
-          <section class="block pad"><h3 class="block-kicker">Combat</h3><p style="margin:0;font-size:15px">Jets d'initiative : <strong>3 sur 4</strong> reçus.</p><p class="summary">Le combat commence dès que Vex Morrow a lancé son jet.</p><button class="btn danger-ghost block" type="button">Abandonner le combat</button></section>
-        </div>
-        <section class="block combat span-2" aria-labelledby="h4">
-          <div class="block-head"><h2 id="h4">Initiative</h2><p class="live-tag"><span class="live-dot" aria-hidden="true"></span>En direct, 3 jets sur 4</p></div>
-          <div class="block-body">
-            <ul class="order">
-              <li class="fighter"><span class="rank">.</span><div class="who"><span class="name">Djoko <span class="camp">PJ</span></span><span class="meta">1d10 : 7, plus 4 pour l'Agilité 48</span></div><span class="ini">Initiative <strong>11</strong></span></li>
-              <li class="fighter"><span class="rank">.</span><div class="who"><span class="name">Cultiste armé <span class="camp pnj">PNJ</span></span><span class="meta">Jet automatique. 1d10 : 8, plus 3 pour l'Agilité 30</span></div><span class="ini">Initiative <strong>11</strong></span></li>
-              <li class="fighter"><span class="rank">.</span><div class="who"><span class="name">Marine renégat <span class="camp pnj">PNJ</span></span><span class="meta">Jet automatique. 1d10 : 2, plus 4 pour l'Agilité 45</span></div><span class="ini">Initiative <strong>6</strong></span></li>
-              <li class="fighter"><span class="rank">.</span><div class="who"><span class="name">Vex Morrow <span class="camp">PJ</span></span><span class="meta">Agilité 41, bonus de 4</span></div><span class="wait" role="status"><span class="spinner" aria-hidden="true"></span>En attente du jet</span></li>
-            </ul>
+      <div style="flex:1;position:relative">
+        <div class="layer">
+          <div class="cw" role="dialog" aria-modal="true" aria-labelledby="m4">
+            <div class="cw-head">
+              <h2 id="m4"><svg width="22" height="22" aria-hidden="true"><use href="#ico-sword"/></svg>Combat</h2>
+              <ol class="stepper" aria-label="Étapes du combat"><li class="done"><span class="n">1</span>Participants</li><li class="sep" aria-hidden="true"></li><li class="now" aria-current="step"><span class="n">2</span>Initiative</li><li class="sep" aria-hidden="true"></li><li><span class="n">3</span>Combat</li></ol>
+              <span class="grow"></span>
+              <button class="icon-btn" type="button"><svg width="16" height="16" aria-hidden="true"><use href="#ico-min"/></svg>Réduire</button>
+            </div>
+            <div class="cw-body">
+              <div class="pane">
+                <p class="pane-title">Jets en attente <span class="live-tag"><span class="live-dot" aria-hidden="true"></span>1 sur 4</span></p>
+                <div class="act">
+                  <h3>Djoko doit lancer son initiative</h3>
+                  <p class="lead">Un bouton est apparu sur son écran. Le combat commencera dès son jet.</p>
+                  <p class="wait" role="status"><span class="spinner" aria-hidden="true"></span>En attente de Djoko, connecté</p>
+                </div>
+                <p class="kbd-hint">Initiative : 1d10 plus le chiffre des dizaines de l'Agilité. Égalité : Agilité la plus haute, puis PJ avant PNJ, puis ordre alphabétique.</p>
+              </div>
+              <div class="pane">
+                <p class="pane-title">Ordre provisoire <span>3 jets reçus</span></p>
+                <ol class="order compact">
+                  <li class="fighter"><span class="rank">1</span><div class="who"><span class="name">Cultiste armé <span class="camp pnj">PNJ</span></span><span class="meta">Automatique. Dé 8, plus 3 pour l'Agilité 30</span></div><span class="ini-pill">Initiative <strong>11</strong></span></li>
+                  <li class="fighter"><span class="rank">2</span><div class="who"><span class="name">Vex Morrow <span class="camp">PJ</span> <span class="badge-fictif">Fictif</span></span><span class="meta">Automatique. Dé 5, plus 4 pour l'Agilité 41</span></div><span class="ini-pill">Initiative <strong>9</strong></span></li>
+                  <li class="fighter"><span class="rank">3</span><div class="who"><span class="name">Marine renégat <span class="camp pnj">PNJ</span></span><span class="meta">Automatique. Dé 2, plus 4 pour l'Agilité 45</span></div><span class="ini-pill">Initiative <strong>6</strong></span></li>
+                  <li class="fighter" style="border-style:dashed"><span class="rank">.</span><div class="who"><span class="name">Djoko <span class="camp">PJ</span></span><span class="meta">Agilité 48, bonus de 4</span></div><span class="wait"><span class="spinner" aria-hidden="true"></span>Jet attendu</span></li>
+                </ol>
+              </div>
+            </div>
+            <div class="cw-foot"><button class="btn danger-ghost sm" type="button"><svg width="16" height="16" aria-hidden="true"><use href="#ico-flag"/></svg>Abandonner le combat</button><span class="summary">Les joueurs voient la même liste, sans les détails des jets.</span></div>
           </div>
-          <p class="block-foot">Initiative : 1d10 plus le chiffre des dizaines de l'Agilité. En cas d'égalité, l'Agilité la plus haute passe d'abord, puis le PJ avant le PNJ, puis l'ordre alphabétique.</p>
-        </section>
-      </main>
+        </div>
+      </div>
     </div></div>
-    <ul class="legend"><li>Pas de rang affiché tant que l'ordre n'est pas figé</li><li>Même panneau chez tous les joueurs (écran 5, à droite)</li></ul>
   </section>
 
   <!-- 5 -->
   <section class="screen" aria-labelledby="e5">
-    <h2 id="e5">5. Étape 2, initiative : vue Joueur</h2>
-    <p class="note">À gauche, le joueur coché voit une carte de focus avec un grand bouton, au même gabarit que le jet d'attaque. Après son clic, le résultat s'affiche chez lui et chez tous. À droite, un joueur non coché suit le même panneau en lecture seule.</p>
+    <h2 id="e5">5. Étape 2, initiative : vue des joueurs</h2>
+    <p class="note">La fenêtre s'ouvre d'elle même chez tous les joueurs. Le joueur coché voit un seul grand bouton. Le texte parle d'un bonus d'agilité sans jamais donner de chiffre. Après le jet, il voit son dé et sa place, pas son total. Le spectateur voit seulement l'ordre en cours de formation.</p>
     <div class="row">
-      <div class="scroll-x"><div class="vp" style="width:660px">
-        <header class="top"><div class="brand"><svg width="32" height="32" aria-hidden="true"><use href="#logo"/></svg><div><p class="brand-title">AUSPEX</p><p class="brand-sub">Vex Morrow, table HK-3527</p></div></div></header>
-        <div style="padding:16px;display:flex;flex-direction:column;gap:14px">
-          <section class="focus-card turn" aria-labelledby="f5">
-            <p class="eyebrow">Combat lancé par le Maître de Jeu <span class="round-chip">Initiative</span></p>
-            <h2 id="f5" class="focus-title">Lancez votre initiative</h2>
-            <p class="explain">Un dé à 10 faces, plus 4 pour votre Agilité de 41. Le plus haut résultat joue en premier.</p>
-            <button class="btn big" type="button">Lancer mon initiative</button>
-            <p class="calc">1d10 + 4</p>
-          </section>
-          <section class="focus-card" aria-labelledby="f5b">
-            <p class="eyebrow">Après le clic</p>
-            <h2 id="f5b" class="focus-title ok">Initiative 9</h2>
-            <p class="explain">Dé : 5, plus 4 pour votre Agilité. En attente des autres combattants.</p>
-          </section>
+      <div><p class="label-dev">Djoko, avant son jet</p>
+        <div class="cw" role="dialog" aria-labelledby="m5" style="width:560px">
+          <div class="cw-head"><h2 id="m5">Combat</h2><span class="mini-step">Initiative</span><span class="grow"></span><button class="icon-btn" type="button" aria-label="Réduire la fenêtre de combat"><svg width="16" height="16" aria-hidden="true"><use href="#ico-min"/></svg></button></div>
+          <div class="cw-body single">
+            <div class="act" style="align-items:flex-start">
+              <p class="act-step">À vous</p>
+              <h3>Lancez votre initiative</h3>
+              <p class="lead">Un dé à 10 faces, plus un bonus lié à votre agilité. Plus le résultat est haut, plus vous jouez tôt.</p>
+              <button class="btn big" type="button"><svg width="20" height="20" aria-hidden="true"><use href="#ico-die"/></svg>Lancer mon initiative</button>
+            </div>
+            <p class="pane-title">Déjà lancés : cultiste armé, Vex Morrow, marine renégat</p>
+          </div>
         </div>
-      </div></div>
-      <div class="scroll-x"><div class="vp" style="width:660px">
-        <header class="top"><div class="brand"><svg width="32" height="32" aria-hidden="true"><use href="#logo"/></svg><div><p class="brand-title">AUSPEX</p><p class="brand-sub">Sœur Ilse, table HK-3527</p></div></div></header>
-        <div style="padding:16px;display:flex;flex-direction:column;gap:14px">
-          <p class="status-line" role="status">Vous ne participez pas à ce combat. Vous pouvez le suivre ici.</p>
-          <section class="block combat" aria-labelledby="h5"><div class="block-head"><h2 id="h5">Initiative</h2><p class="live-tag"><span class="live-dot" aria-hidden="true"></span>3 jets sur 4</p></div>
-            <div class="block-body"><ul class="order">
-              <li class="fighter" style="grid-template-columns:minmax(0,1fr) auto"><div class="who"><span class="name">Djoko <span class="camp">PJ</span></span></div><span class="ini">Initiative <strong>11</strong></span></li>
-              <li class="fighter" style="grid-template-columns:minmax(0,1fr) auto"><div class="who"><span class="name">Cultiste armé <span class="camp pnj">PNJ</span></span></div><span class="ini">Initiative <strong>11</strong></span></li>
-              <li class="fighter" style="grid-template-columns:minmax(0,1fr) auto"><div class="who"><span class="name">Marine renégat <span class="camp pnj">PNJ</span></span></div><span class="ini">Initiative <strong>6</strong></span></li>
-              <li class="fighter" style="grid-template-columns:minmax(0,1fr) auto"><div class="who"><span class="name">Vex Morrow <span class="camp">PJ</span></span></div><span class="wait"><span class="spinner" aria-hidden="true"></span>En attente du jet</span></li>
-            </ul></div></section>
+      </div>
+      <div><p class="label-dev">Djoko, après son jet</p>
+        <div class="cw" role="dialog" aria-labelledby="m5b" style="width:560px">
+          <div class="cw-head"><h2 id="m5b">Combat</h2><span class="mini-step">Initiative</span><span class="grow"></span><button class="icon-btn" type="button" aria-label="Réduire la fenêtre de combat"><svg width="16" height="16" aria-hidden="true"><use href="#ico-min"/></svg></button></div>
+          <div class="cw-body single">
+            <div class="act idle">
+              <p class="act-step">Votre dé</p>
+              <p class="big-number" style="margin:0">7</p>
+              <p class="lead" role="status">Vous jouerez en <strong>1re position</strong>. Le combat commence.</p>
+            </div>
+            <ol class="order compact">
+              <li class="fighter"><span class="rank">1</span><div class="who"><span class="name">Djoko <span class="mine">Vous</span></span></div></li>
+              <li class="fighter"><span class="rank">2</span><div class="who"><span class="name">Cultiste armé <span class="camp pnj">PNJ</span></span></div></li>
+              <li class="fighter"><span class="rank">3</span><div class="who"><span class="name">Vex Morrow <span class="camp">PJ</span></span></div></li>
+              <li class="fighter"><span class="rank">4</span><div class="who"><span class="name">Marine renégat <span class="camp pnj">PNJ</span></span></div></li>
+            </ol>
+          </div>
         </div>
-      </div></div>
+      </div>
+      <div><p class="label-dev">Sœur Ilse, spectatrice</p>
+        <div class="cw" role="dialog" aria-labelledby="m5c" style="width:420px">
+          <div class="cw-head"><h2 id="m5c">Combat</h2><span class="mini-step">Initiative</span><span class="grow"></span><button class="icon-btn" type="button" aria-label="Réduire la fenêtre de combat"><svg width="16" height="16" aria-hidden="true"><use href="#ico-min"/></svg></button></div>
+          <div class="cw-body single">
+            <p class="msg-info">Vous ne participez pas à ce combat. Vous pouvez le suivre ici.</p>
+            <p class="wait" role="status"><span class="spinner" aria-hidden="true"></span>En attente de l'initiative de Djoko</p>
+            <ol class="order compact">
+              <li class="fighter"><span class="rank">1</span><div class="who"><span class="name">Cultiste armé <span class="camp pnj">PNJ</span></span></div></li>
+              <li class="fighter"><span class="rank">2</span><div class="who"><span class="name">Vex Morrow <span class="camp">PJ</span></span></div></li>
+              <li class="fighter"><span class="rank">3</span><div class="who"><span class="name">Marine renégat <span class="camp pnj">PNJ</span></span></div></li>
+            </ol>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
   <!-- 6 -->
   <section class="screen" aria-labelledby="e6">
-    <h2 id="e6">6. Étape 3, round 1 : vue MJ, tour de Djoko et attaque en cours</h2>
-    <p class="note">L'ordre est figé et numéroté. Le combattant actif a un cadre vert épais et la mention « À son tour ». Les PV de chaque combattant s'affichent en barre et en valeur. À gauche, le pilotage : bouton « Attaquer avec Djoko » (ouvre la modale verrouillée, écran 7), « Passer le tour » et « Abandonner le combat ». Pendant une séquence, la carte « Attaque en cours » existante reprend sa place, sans croix d'annulation : seul l'abandon l'interrompt.</p>
+    <h2 id="e6">6. Étape 3, round 1 : vue MJ, tour d'un PJ</h2>
+    <p class="note">À gauche l'ordre de jeu figé, avec les PV. À droite le tour du combattant actif. L'attaquant est imposé : pas de liste d'attaquants. Le MJ choisit la cible parmi les combattants vivants (les morts sont barrés et inactifs), puis l'arme et le mode, sans ouvrir de deuxième modale. Le bouton principal envoie la demande de jet à Djoko. « Passer le tour » reste à côté, en secondaire.</p>
     <div class="scroll-x"><div class="vp vp-desk">
       <header class="top"><div class="brand"><svg width="32" height="32" aria-hidden="true"><use href="#logo"/></svg><div><p class="brand-title">AUSPEX</p><p class="brand-sub">Maître de jeu</p></div></div><span class="online"><span class="dot" aria-hidden="true"></span>En ligne</span></header>
-      <main class="gm-grid">
-        <div class="col">
-          <section class="block pad"><div style="display:flex;justify-content:space-between;align-items:center"><h3 class="block-kicker">Combat</h3><span class="round-chip">Round 1</span></div>
-            <p style="margin:0;font-size:17px;font-weight:600">Au tour de Djoko</p>
-            <button class="btn block" type="button" disabled>Attaquer avec Djoko</button>
-            <div style="display:flex;gap:8px"><button class="btn ghost sm" style="flex:1" type="button" disabled>Passer le tour</button><button class="btn danger-ghost sm" style="flex:1" type="button">Abandonner le combat</button></div>
-          </section>
-          <section class="block pad combat" aria-labelledby="h6a"><h3 id="h6a" class="block-kicker">Attaque en cours</h3>
-            <p style="margin:0;font-size:17px;font-weight:600">Djoko attaque le marine renégat</p>
-            <ol class="steps" aria-label="Étape 2 sur 3"><li class="done">1 attaque</li><li class="now" aria-current="step">2 esquive</li><li>3 dégâts</li></ol>
-            <p style="margin:0;font-size:15px">Touché, 2 degrés de réussite. Esquive automatique du marine renégat en cours.</p>
-            <p class="calc">Jet d'attaque 21 sur un seuil de 44</p>
-          </section>
-        </div>
-        <section class="block combat span-2" aria-labelledby="h6">
-          <div class="block-head"><h2 id="h6">Ordre de jeu</h2><p class="live-tag"><span class="live-dot" aria-hidden="true"></span>En direct, round 1</p></div>
-          <div class="block-body">
-            <div class="two-cols">
-              <ol class="order" aria-label="Ordre de jeu, figé pour tout le combat">
-                <li class="fighter active" aria-current="true"><span class="rank">1</span><div class="who"><span class="name">Djoko <span class="camp">PJ</span> <span class="now-tag">À son tour</span></span><span class="ini">Initiative <strong>11</strong>, Agilité 48</span></div><div class="pv"><div class="pv-track" role="progressbar" aria-label="Points de vie de Djoko" aria-valuemin="0" aria-valuemax="130" aria-valuenow="130"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">130<span> / 130</span></span></div></li>
-                <li class="fighter"><span class="rank">2</span><div class="who"><span class="name">Cultiste armé <span class="camp pnj">PNJ</span></span><span class="ini">Initiative <strong>11</strong>, Agilité 30</span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">12<span> / 12</span></span></div></li>
-                <li class="fighter"><span class="rank">3</span><div class="who"><span class="name">Vex Morrow <span class="camp">PJ</span></span><span class="ini">Initiative <strong>9</strong></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">34<span> / 34</span></span></div></li>
-                <li class="fighter"><span class="rank">4</span><div class="who"><span class="name">Marine renégat <span class="camp pnj">PNJ</span></span><span class="ini">Initiative <strong>6</strong></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">40<span> / 40</span></span></div></li>
-              </ol>
-              <div style="display:flex;flex-direction:column;gap:12px">
-                <p class="last"><span class="k">Dernière attaque</span>Aucune attaque pour l'instant.</p>
-                <div><h3 class="block-kicker" style="margin-bottom:6px">Journal du combat</h3><ul class="journal"><li><span class="r">Début</span><span>Ordre de jeu fixé. Djoko commence.</span></li></ul></div>
+      <div style="flex:1;position:relative">
+        <div class="layer">
+          <div class="cw" role="dialog" aria-modal="true" aria-labelledby="m6">
+            <div class="cw-head">
+              <h2 id="m6"><svg width="22" height="22" aria-hidden="true"><use href="#ico-sword"/></svg>Combat</h2>
+              <ol class="stepper" aria-label="Étapes du combat"><li class="done"><span class="n">1</span>Participants</li><li class="sep" aria-hidden="true"></li><li class="done"><span class="n">2</span>Initiative</li><li class="sep" aria-hidden="true"></li><li class="now" aria-current="step"><span class="n">3</span>Combat</li></ol>
+              <span class="round-chip">Round 1</span>
+              <span class="grow"></span>
+              <button class="icon-btn" type="button"><svg width="16" height="16" aria-hidden="true"><use href="#ico-min"/></svg>Réduire</button>
+            </div>
+            <div class="cw-body">
+              <div class="pane">
+                <p class="pane-title">Ordre de jeu <span class="live-tag"><span class="live-dot" aria-hidden="true"></span>En direct</span></p>
+                <ol class="order compact">
+                  <li class="fighter active" aria-current="true"><span class="rank">1</span><div class="who"><span class="name">Djoko <span class="camp">PJ</span> <span class="now-tag">À son tour</span></span><span class="ini-pill">Initiative <strong>11</strong></span></div><div class="pv"><div class="pv-track" role="progressbar" aria-label="Points de vie de Djoko" aria-valuemin="0" aria-valuemax="130" aria-valuenow="130"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">130<span> / 130</span></span></div></li>
+                  <li class="fighter"><span class="rank">2</span><div class="who"><span class="name">Cultiste armé <span class="camp pnj">PNJ</span></span><span class="ini-pill">Initiative <strong>11</strong></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">12<span> / 12</span></span></div></li>
+                  <li class="fighter"><span class="rank">3</span><div class="who"><span class="name">Vex Morrow <span class="camp">PJ</span></span><span class="ini-pill">Initiative <strong>9</strong></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">34<span> / 34</span></span></div></li>
+                  <li class="fighter"><span class="rank">4</span><div class="who"><span class="name">Marine renégat <span class="camp pnj">PNJ</span></span><span class="ini-pill">Initiative <strong>6</strong></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">40<span> / 40</span></span></div></li>
+                </ol>
+                <p class="kbd-hint">Djoko passe avant le cultiste à égalité : son Agilité est plus haute.</p>
+              </div>
+              <div class="pane">
+                <p class="pane-title">Tour de Djoko <span class="mono">Dextérité 44</span></p>
+                <div class="act">
+                  <p class="act-step">1. Cible</p>
+                  <div class="targets" role="radiogroup" aria-label="Cible de Djoko">
+                    <button class="tgt" type="button" role="radio" aria-checked="false"><span style="font-weight:600">Cultiste armé</span><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">12<span> / 12</span></span></div></button>
+                    <button class="tgt on" type="button" role="radio" aria-checked="true"><span style="font-weight:600">Marine renégat</span><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">40<span> / 40</span></span></div></button>
+                    <button class="tgt" type="button" role="radio" aria-checked="false"><span style="font-weight:600">Vex Morrow</span><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">34<span> / 34</span></span></div></button>
+                  </div>
+                  <p class="act-step">2. Arme et mode de tir</p>
+                  <div class="chips"><button class="chipb on" type="button" aria-pressed="true">Pistolet laser</button><button class="chipb" type="button" aria-pressed="false">Couteau de combat</button></div>
+                  <div class="chips"><button class="chipb on" type="button" aria-pressed="true">Coup par coup</button><button class="chipb" type="button" aria-pressed="false">Semi automatique</button></div>
+                  <button class="btn" type="button">Demander le jet d'attaque à Djoko</button>
+                </div>
               </div>
             </div>
+            <div class="cw-foot"><button class="btn danger-ghost sm" type="button"><svg width="16" height="16" aria-hidden="true"><use href="#ico-flag"/></svg>Abandonner le combat</button><button class="btn ghost sm" type="button"><svg width="16" height="16" aria-hidden="true"><use href="#ico-skip"/></svg>Passer le tour de Djoko</button></div>
           </div>
-          <p class="block-foot">Djoko passe avant le cultiste armé à égalité d'initiative : son Agilité est plus haute.</p>
-        </section>
-      </main>
+        </div>
+      </div>
     </div></div>
-    <ul class="legend"><li>Pendant la séquence, « Attaquer » et « Passer le tour » sont désactivés</li><li>« Abandonner le combat » reste toujours actif</li></ul>
   </section>
 
   <!-- 7 -->
   <section class="screen" aria-labelledby="e7">
-    <h2 id="e7">7. Modale d'attaque pendant un combat : attaquant verrouillé</h2>
-    <p class="note">On garde la modale actuelle, renommée « Attaque de Djoko ». Le champ Attaquant n'offre plus de choix : il affiche le combattant actif, verrouillé. Les cibles sont limitées aux combattants vivants du combat, sauf l'attaquant. Un mort apparaît en pointillés, désactivé, avec « Mort ». Arme et mode de tir ne changent pas.</p>
+    <h2 id="e7">7. Étape 3 : tour d'un PNJ, puis attaque en cours</h2>
+    <p class="note">Pour un PNJ, le MJ choisit la cible et l'arme puis lance lui même. Pendant la séquence, le panneau de droite suit les trois temps (attaque, esquive, dégâts) avec les seuils pour le MJ. Le journal garde une ligne par attaque et par mort.</p>
     <div class="scroll-x"><div class="vp vp-desk">
-      <div class="stage">
-        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="m7">
-          <div class="modal-head"><h2 id="m7">Attaque de Djoko</h2><button class="close-x" type="button" aria-label="Fermer"><svg width="16" height="16" aria-hidden="true"><use href="#ico-x"/></svg></button></div>
-          <div class="modal-body">
-            <div class="two">
-              <fieldset class="field"><legend><span class="n">1</span> Attaquant <span class="hint">Imposé par l'ordre de jeu.</span></legend>
-                <div class="picks"><span class="pick locked"><span><span style="font-weight:600">Djoko</span><span class="sub">Dextérité 44, round 1</span></span></span></div>
-              </fieldset>
-              <fieldset class="field"><legend><span class="n">2</span> Cible <span class="hint">Un combattant vivant.</span></legend>
-                <p class="pick-group">PNJ</p>
-                <div class="picks"><button class="pick" type="button"><span>Cultiste armé<span class="sub">Esquive 30, 12 points de vie</span></span></button><button class="pick on" type="button" aria-pressed="true"><span>Marine renégat<span class="sub">Esquive 45, 40 points de vie</span></span></button></div>
-                <p class="pick-group">Joueurs</p>
-                <div class="picks"><button class="pick" type="button"><span>Vex Morrow<span class="sub">Esquive 41, 34 points de vie</span></span></button></div>
-              </fieldset>
+      <header class="top"><div class="brand"><svg width="32" height="32" aria-hidden="true"><use href="#logo"/></svg><div><p class="brand-title">AUSPEX</p><p class="brand-sub">Maître de jeu</p></div></div><span class="online"><span class="dot" aria-hidden="true"></span>En ligne</span></header>
+      <div style="flex:1;position:relative">
+        <div class="layer">
+          <div class="cw" role="dialog" aria-modal="true" aria-labelledby="m7">
+            <div class="cw-head">
+              <h2 id="m7"><svg width="22" height="22" aria-hidden="true"><use href="#ico-sword"/></svg>Combat</h2>
+              <span class="round-chip">Round 1</span><span class="mini-step">Tour 2 sur 4</span>
+              <span class="grow"></span>
+              <button class="icon-btn" type="button"><svg width="16" height="16" aria-hidden="true"><use href="#ico-min"/></svg>Réduire</button>
             </div>
-            <div class="two">
-              <fieldset class="field"><legend><span class="n">3</span> Arme</legend><div class="picks"><button class="pick on" type="button" aria-pressed="true"><span>Pistolet laser<span class="sub">8 dégâts, coup par coup ou semi-auto</span></span></button><button class="pick" type="button"><span>Épée tronçonneuse<span class="sub">12 dégâts, corps à corps</span></span></button></div></fieldset>
-              <fieldset class="field"><legend><span class="n">4</span> Mode de tir</legend><div class="chips"><button class="chipb on" type="button" aria-pressed="true">Coup par coup</button><button class="chipb" type="button">Semi-auto</button></div></fieldset>
+            <div class="cw-body">
+              <div class="pane">
+                <ol class="order compact">
+                  <li class="fighter"><span class="rank">1</span><div class="who"><span class="name">Djoko <span class="camp">PJ</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">130<span> / 130</span></span></div></li>
+                  <li class="fighter active" aria-current="true"><span class="rank">2</span><div class="who"><span class="name">Cultiste armé <span class="camp pnj">PNJ</span> <span class="now-tag">À son tour</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">12<span> / 12</span></span></div></li>
+                  <li class="fighter"><span class="rank">3</span><div class="who"><span class="name">Vex Morrow <span class="camp">PJ</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">34<span> / 34</span></span></div></li>
+                  <li class="fighter"><span class="rank">4</span><div class="who"><span class="name">Marine renégat <span class="camp pnj">PNJ</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill blesse" style="width:78%"></div></div><span class="pv-val">31<span> / 40</span></span></div></li>
+                </ol>
+                <p class="pane-title">Journal du combat</p>
+                <ol class="journal">
+                  <li><span class="r">Round 1</span><span>Djoko contre marine renégat. 1 balle touche (corps), 9 dégâts subis (esquive ratée, 2 degrés d'échec).</span></li>
+                </ol>
+              </div>
+              <div class="pane">
+                <p class="pane-title">Attaque du cultiste armé</p>
+                <div class="act">
+                  <h3>Le cultiste armé attaque Djoko</h3>
+                  <ol class="steps" aria-label="Étape 2 sur 3"><li class="done">1 attaque</li><li class="now" aria-current="step">2 esquive</li><li>3 dégâts</li></ol>
+                  <p class="lead">Touché, 1 degré de réussite. Djoko doit lancer son esquive.</p>
+                  <p class="calc">Jet d'attaque 21 sur un seuil de 30. Esquive de Djoko : seuil 48.</p>
+                  <p class="wait" role="status"><span class="spinner" aria-hidden="true"></span>En attente de l'esquive de Djoko</p>
+                </div>
+                <p class="kbd-hint">Le tour passera tout seul à Vex Morrow quand l'attaque sera résolue.</p>
+              </div>
             </div>
+            <div class="cw-foot"><button class="btn danger-ghost sm" type="button"><svg width="16" height="16" aria-hidden="true"><use href="#ico-flag"/></svg>Abandonner le combat</button><button class="btn ghost sm" type="button" disabled>Passer le tour</button></div>
           </div>
-          <div class="modal-foot"><div class="foot-row"><p class="summary"><strong>Djoko</strong> attaque <strong>Marine renégat</strong> : pistolet laser, coup par coup. Jet d'attaque sur un seuil de <strong>44</strong>, puis esquive sur un seuil de <strong>45</strong>.</p><button class="btn" type="button">Attaquer</button></div></div>
         </div>
       </div>
     </div></div>
-    <ul class="legend"><li>Cible morte (écran 9) : bouton grisé, mention « Mort », non cliquable</li><li>Le joueur lance ensuite son dé comme aujourd'hui</li></ul>
   </section>
 
   <!-- 8 -->
   <section class="screen" aria-labelledby="e8">
-    <h2 id="e8">8. Vue Joueur, c'est votre tour : « À vous de jouer »</h2>
-    <p class="note">Le joueur actif voit un bandeau vert en haut de sa colonne de gauche, puis l'écran de jet d'attaque existant dès que le MJ a choisi la cible. Le panneau de combat occupe le haut de la colonne principale, au dessus des caractéristiques.</p>
-    <div class="scroll-x"><div class="vp vp-desk">
-      <header class="top"><div class="brand"><svg width="32" height="32" aria-hidden="true"><use href="#logo"/></svg><div><p class="brand-title">AUSPEX</p><p class="brand-sub">Table HK-3527</p></div></div><span class="online"><span class="dot" aria-hidden="true"></span>En ligne</span></header>
-      <main class="pl-grid">
-        <div class="col">
-          <p class="turn-banner" role="status"><svg width="22" height="22" aria-hidden="true"><use href="#ico-sword"/></svg>À vous de jouer</p>
-          <section class="block id-card"><div class="id-top"><div class="avatar" aria-hidden="true">D</div><div><h2 class="id-name">Djoko</h2><p class="id-cls">Maître stellaire</p></div></div>
-            <div class="pv pv-lg"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">130<span> / 130</span></span></div></section>
-          <section class="focus-card turn" aria-labelledby="f8"><p class="eyebrow">Ordre du Maître de Jeu <span class="round-chip">Round 1</span></p><h2 id="f8" class="focus-title">Attaquez le marine renégat</h2><p class="explain">Pistolet laser, coup par coup. Vous touchez si le dé fait 44 ou moins.</p><button class="btn big" type="button">Lancer le jet d'attaque</button></section>
+    <h2 id="e8">8. Fenêtre réduite : reprendre le combat en un clic</h2>
+    <p class="note">« Réduire » ferme la fenêtre sans arrêter le combat. Un bandeau reste dans l'en tête de toutes les vues : round, combattant actif, bouton « Revenir au combat ». Chez le joueur dont c'est le tour, le bandeau passe en couleur pleine et la fenêtre se rouvre d'elle même. Échap réduit aussi la fenêtre.</p>
+    <div class="row">
+      <div><p class="label-dev">MJ, fenêtre réduite</p><div class="scroll-x"><div class="vp vp-desk" style="min-height:420px">
+        <header class="top"><div class="brand"><svg width="32" height="32" aria-hidden="true"><use href="#logo"/></svg><div><p class="brand-title">AUSPEX</p><p class="brand-sub">Maître de jeu</p></div></div>
+          <button class="cpill" type="button"><span class="live-dot" aria-hidden="true"></span>Combat en cours, round 2, tour du marine renégat<span class="go">Revenir au combat</span></button>
+          <span class="online"><span class="dot" aria-hidden="true"></span>En ligne</span></header>
+        <div class="gm-grid">
+          <div class="col">
+            <section class="block pad"><h3 class="block-kicker">Actions</h3><button class="btn ghost block" type="button">Ordonner un test</button><button class="btn block" type="button" disabled>Lancer un combat</button><p class="summary">Un combat est déjà en cours.</p></section>
+          </div>
+          <section class="block span-2"><div class="block-head"><h2>Joueurs</h2><p><strong>3</strong> présents sur 3</p></div><div class="block-body"><div class="skel"></div><div class="skel"></div></div></section>
         </div>
-        <div class="col">
-          <section class="block combat" aria-labelledby="h8"><div class="block-head"><h2 id="h8">Combat en cours</h2><p class="live-tag"><span class="live-dot" aria-hidden="true"></span>Round 1</p></div>
-            <div class="block-body"><ol class="order">
-              <li class="fighter active" aria-current="true"><span class="rank">1</span><div class="who"><span class="name">Djoko <span class="camp">PJ</span> <span class="now-tag">À son tour</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">130<span> / 130</span></span></div></li>
-              <li class="fighter"><span class="rank">2</span><div class="who"><span class="name">Cultiste armé <span class="camp pnj">PNJ</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">12<span> / 12</span></span></div></li>
-              <li class="fighter"><span class="rank">3</span><div class="who"><span class="name">Vex Morrow <span class="camp">PJ</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">34<span> / 34</span></span></div></li>
-              <li class="fighter"><span class="rank">4</span><div class="who"><span class="name">Marine renégat <span class="camp pnj">PNJ</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">40<span> / 40</span></span></div></li>
-            </ol></div></section>
-          <section class="block"><div class="block-head"><h2>Caractéristiques</h2><p>Base des seuils de vos compétences</p></div><div class="block-body" style="flex-direction:row;gap:8px"><span class="fighter" style="display:block;flex:1;text-align:center">Agilité <strong class="mono">48</strong></span><span class="fighter" style="display:block;flex:1;text-align:center">Perception <strong class="mono">45</strong></span><span class="fighter" style="display:block;flex:1;text-align:center">Force <strong class="mono">40</strong></span></div></section>
-        </div>
-      </main>
-    </div></div>
+      </div></div></div>
+      <div><p class="label-dev">Joueur, fenêtre réduite, ce n'est pas son tour</p><div class="vp" style="width:640px;min-height:120px">
+        <header class="top"><div class="brand"><svg width="28" height="28" aria-hidden="true"><use href="#logo"/></svg><div><p class="brand-title">AUSPEX</p><p class="brand-sub">Sœur Ilse</p></div></div>
+          <button class="cpill" type="button"><span class="live-dot" aria-hidden="true"></span>Combat, round 2<span class="go">Suivre le combat</span></button></header>
+      </div>
+      <p class="label-dev" style="margin-top:20px">Joueur, c'est son tour</p><div class="vp" style="width:640px;min-height:120px">
+        <header class="top"><div class="brand"><svg width="28" height="28" aria-hidden="true"><use href="#logo"/></svg><div><p class="brand-title">AUSPEX</p><p class="brand-sub">Djoko</p></div></div>
+          <button class="cpill me" type="button"><svg width="18" height="18" aria-hidden="true"><use href="#ico-sword"/></svg>À vous de jouer<span class="go">Ouvrir</span></button></header>
+      </div></div>
+    </div>
   </section>
 
   <!-- 9 -->
   <section class="screen" aria-labelledby="e9">
-    <h2 id="e9">9. Vue Joueur spectateur : un PNJ meurt, round 2</h2>
-    <p class="note">Sœur Ilse n'est pas dans le combat. Elle suit tout : le cultiste armé est passé de 3 à 0 PV après 5 dégâts. Sa ligne est en pointillés, son nom barré, avec « Mort » et une icône. Le round 2 a commencé : son tour sera sauté. Dernière attaque et journal reprennent le même texte que chez le MJ.</p>
+    <h2 id="e9">9. Vue Joueur : à vous de jouer, puis esquive</h2>
+    <p class="note">La fenêtre se rouvre chez Djoko. Le choix du MJ est rappelé en clair, sans seuil ni caractéristique. Un seul bouton. Le résultat est donné en mots (touché, raté, degrés), avec les dégâts. Même logique pour l'esquive.</p>
     <div class="scroll-x"><div class="vp vp-desk">
       <header class="top"><div class="brand"><svg width="32" height="32" aria-hidden="true"><use href="#logo"/></svg><div><p class="brand-title">AUSPEX</p><p class="brand-sub">Table HK-3527</p></div></div><span class="online"><span class="dot" aria-hidden="true"></span>En ligne</span></header>
-      <main class="pl-grid">
-        <div class="col">
-          <section class="block id-card"><div class="id-top"><div class="avatar" aria-hidden="true" style="background:#6a43a8">I</div><div><h2 class="id-name">Sœur Ilse</h2><p class="id-cls">Sororitas</p></div></div>
-            <div class="pv pv-lg"><div class="pv-track"><div class="pv-fill" style="width:100%"></div></div><span class="pv-val">28<span> / 28</span></span></div></section>
-          <p class="status-line" role="status">Vous ne participez pas à ce combat. Vous pouvez le suivre ici.</p>
-        </div>
-        <div class="col">
-          <section class="block combat" aria-labelledby="h9"><div class="block-head"><h2 id="h9">Combat en cours</h2><p class="live-tag"><span class="live-dot" aria-hidden="true"></span>Round 2</p></div>
-            <div class="block-body">
-              <div class="two-cols">
-                <ol class="order">
-                  <li class="fighter"><span class="rank">1</span><div class="who"><span class="name">Djoko <span class="camp">PJ</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill blesse" style="width:86%"></div></div><span class="pv-val">112<span> / 130</span></span></div></li>
-                  <li class="fighter dead"><span class="rank">2</span><div class="who"><span class="name">Cultiste armé</span><span class="meta"><span class="dead-tag"><svg width="14" height="14" aria-hidden="true"><use href="#ico-skull"/></svg>Mort</span> son tour est sauté</span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:0"></div></div><span class="pv-val">0<span> / 12</span></span></div></li>
-                  <li class="fighter active" aria-current="true"><span class="rank">3</span><div class="who"><span class="name">Vex Morrow <span class="camp">PJ</span> <span class="now-tag">À son tour</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill blesse" style="width:65%"></div></div><span class="pv-val">22<span> / 34</span></span></div></li>
-                  <li class="fighter"><span class="rank">4</span><div class="who"><span class="name">Marine renégat <span class="camp pnj">PNJ</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:78%"></div></div><span class="pv-val">31<span> / 40</span></span></div></li>
-                </ol>
-                <div style="display:flex;flex-direction:column;gap:12px">
-                  <p class="last" role="status"><span class="k">Dernière attaque</span>Djoko contre cultiste armé. 1 balle touche (corps), 5 dégâts subis (esquive ratée, 1 degré d'échec).</p>
-                  <div><h3 class="block-kicker" style="margin-bottom:6px">Journal du combat</h3>
-                    <ul class="journal">
-                      <li><span class="r">Round 2</span><span class="death">Le cultiste armé est mort.</span></li>
-                      <li><span class="r">Round 2</span><span>Djoko contre cultiste armé : 5 dégâts.</span></li>
-                      <li><span class="r">Round 1</span><span>Marine renégat contre Djoko : 18 dégâts.</span></li>
-                      <li><span class="r">Round 1</span><span>Vex Morrow contre marine renégat : esquivé.</span></li>
-                      <li><span class="r">Round 1</span><span>Cultiste armé contre Vex Morrow : 12 dégâts.</span></li>
-                      <li><span class="r">Round 1</span><span>Djoko contre marine renégat : 9 dégâts.</span></li>
-                    </ul></div>
+      <div style="flex:1;position:relative">
+        <div class="layer">
+          <div class="cw" role="dialog" aria-modal="true" aria-labelledby="m9">
+            <div class="cw-head">
+              <h2 id="m9"><svg width="22" height="22" aria-hidden="true"><use href="#ico-sword"/></svg>Combat</h2>
+              <span class="round-chip">Round 2</span>
+              <span class="grow"></span>
+              <button class="icon-btn" type="button"><svg width="16" height="16" aria-hidden="true"><use href="#ico-min"/></svg>Réduire</button>
+            </div>
+            <div class="cw-body">
+              <div class="pane">
+                <p class="turn-banner" role="status"><svg width="22" height="22" aria-hidden="true"><use href="#ico-sword"/></svg>À vous de jouer</p>
+                <div class="act">
+                  <p class="act-step">Choisi par le Maître de Jeu</p>
+                  <h3>Attaquez le marine renégat</h3>
+                  <p class="lead">Pistolet laser, coup par coup. Si vous touchez, il tente d'esquiver.</p>
+                  <button class="btn big" type="button"><svg width="20" height="20" aria-hidden="true"><use href="#ico-die"/></svg>Lancer le jet d'attaque</button>
+                </div>
+                <div class="act idle">
+                  <p class="act-step">Autre cas : on vous attaque</p>
+                  <h3>Le marine renégat vous a touché</h3>
+                  <p class="lead">Bolter, coup par coup. Lancez votre esquive pour éviter les dégâts.</p>
+                  <button class="btn big" type="button"><svg width="20" height="20" aria-hidden="true"><use href="#ico-die"/></svg>Lancer mon esquive</button>
                 </div>
               </div>
-            </div></section>
+              <div class="pane">
+                <p class="pane-title">Ordre de jeu</p>
+                <ol class="order compact">
+                  <li class="fighter active" aria-current="true"><span class="rank">1</span><div class="who"><span class="name">Djoko <span class="mine">Vous</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:86%"></div></div><span class="pv-val">112<span> / 130</span></span></div></li>
+                  <li class="fighter dead"><span class="rank">2</span><div class="who"><span class="name">Cultiste armé <span class="dead-tag" style="color:var(--danger-strong)"><svg width="14" height="14" aria-hidden="true"><use href="#ico-skull"/></svg>Mort</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:0%"></div></div><span class="pv-val">0<span> / 12</span></span></div></li>
+                  <li class="fighter"><span class="rank">3</span><div class="who"><span class="name">Vex Morrow <span class="camp">PJ</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill blesse" style="width:65%"></div></div><span class="pv-val">22<span> / 34</span></span></div></li>
+                  <li class="fighter"><span class="rank">4</span><div class="who"><span class="name">Marine renégat <span class="camp pnj">PNJ</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill blesse" style="width:78%"></div></div><span class="pv-val">31<span> / 40</span></span></div></li>
+                </ol>
+                <p class="last"><span class="k">Dernière attaque</span>Marine renégat contre Vex Morrow. 1 balle touche (bras droit), 12 dégâts subis (esquive ratée, 1 degré d'échec).</p>
+              </div>
+            </div>
+            <div class="cw-foot"><span class="summary">Résultat après le jet : « Touché, 2 degrés de réussite. Le marine renégat tente d'esquiver. »</span><span></span></div>
+          </div>
         </div>
-      </main>
+      </div>
     </div></div>
-    <ul class="legend"><li>Barre de PV : vert au dessus de 90 %, jaune en dessous, orange critique (règle existante <span class="mono">pvStatus</span>)</li><li>Mort : pointillés, nom barré, mention texte (jamais la couleur seule)</li><li>Journal le plus récent en haut</li></ul>
   </section>
 
   <!-- 10 -->
   <section class="screen" aria-labelledby="e10">
-    <h2 id="e10">10. Vue MJ, erreur : joueur déconnecté pendant son tour</h2>
-    <p class="note">Si le joueur actif, ou un joueur dont on attend l'initiative, se déconnecte, un encadré jaune s'affiche dans le pilotage. Deux choix : attendre (rien ne change, l'encadré disparaît au retour du joueur) ou abandonner le combat. Sa ligne dans l'ordre affiche « Non connecté ».</p>
-    <div class="row">
-      <div class="scroll-x"><div class="vp" style="width:380px">
-        <div style="padding:16px;display:flex;flex-direction:column;gap:14px">
-          <section class="block pad"><div style="display:flex;justify-content:space-between;align-items:center"><h3 class="block-kicker">Combat</h3><span class="round-chip">Round 2</span></div>
-            <p style="margin:0;font-size:17px;font-weight:600">Au tour de Vex Morrow</p>
-            <div class="msg-warn" role="alert"><span><strong>Vex Morrow n'est plus connecté.</strong> Il ne peut pas lancer son jet d'attaque. Attendez son retour ou abandonnez le combat.</span><div style="display:flex;gap:8px"><button class="btn ghost sm" style="flex:1" type="button">Attendre</button><button class="btn danger sm" style="flex:1" type="button">Abandonner le combat</button></div></div>
-            <button class="btn block" type="button" disabled>Attaquer avec Vex Morrow</button>
-            <button class="btn ghost block sm" type="button">Passer le tour</button>
-          </section>
-        </div>
-      </div></div>
-      <div class="scroll-x"><div class="vp" style="width:620px">
-        <div style="padding:16px">
-          <ol class="order">
-            <li class="fighter dead"><span class="rank">2</span><div class="who"><span class="name">Cultiste armé</span><span class="meta"><span class="dead-tag"><svg width="14" height="14" aria-hidden="true"><use href="#ico-skull"/></svg>Mort</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:0"></div></div><span class="pv-val">0<span> / 12</span></span></div></li>
-            <li class="fighter active" aria-current="true"><span class="rank">3</span><div class="who"><span class="name">Vex Morrow <span class="camp">PJ</span> <span class="now-tag">À son tour</span> <span class="tag-off">Non connecté</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill blesse" style="width:65%"></div></div><span class="pv-val">22<span> / 34</span></span></div></li>
+    <h2 id="e10">10. Vue Joueur spectateur : un PNJ meurt, round 2</h2>
+    <p class="note">Sœur Ilse ne combat pas. Sa fenêtre affiche la même chose que celle des combattants, sans bouton d'action. La mort est annoncée dans le journal et sur la ligne du combattant, barrée, avec la mention « Mort ». Les PV changent sans recharger la page.</p>
+    <div class="cw" role="dialog" aria-labelledby="m10" style="max-width:820px">
+      <div class="cw-head"><h2 id="m10">Combat</h2><span class="round-chip">Round 2</span><span class="grow"></span><span class="tag-off">Spectatrice</span><button class="icon-btn" type="button"><svg width="16" height="16" aria-hidden="true"><use href="#ico-min"/></svg>Réduire</button></div>
+      <div class="cw-body">
+        <div class="pane">
+          <ol class="order compact">
+            <li class="fighter"><span class="rank">1</span><div class="who"><span class="name">Djoko <span class="camp">PJ</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:86%"></div></div><span class="pv-val">112<span> / 130</span></span></div></li>
+            <li class="fighter dead"><span class="rank">2</span><div class="who"><span class="name">Cultiste armé <span class="dead-tag" style="color:var(--danger-strong)"><svg width="14" height="14" aria-hidden="true"><use href="#ico-skull"/></svg>Mort</span></span><span class="meta">Son tour sera sauté</span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:0%"></div></div><span class="pv-val">0<span> / 12</span></span></div></li>
+            <li class="fighter active" aria-current="true"><span class="rank">3</span><div class="who"><span class="name">Vex Morrow <span class="camp">PJ</span> <span class="now-tag">À son tour</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill blesse" style="width:65%"></div></div><span class="pv-val">22<span> / 34</span></span></div></li>
+            <li class="fighter"><span class="rank">4</span><div class="who"><span class="name">Marine renégat <span class="camp pnj">PNJ</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill blesse" style="width:78%"></div></div><span class="pv-val">31<span> / 40</span></span></div></li>
           </ol>
         </div>
-      </div></div>
+        <div class="pane">
+          <p class="pane-title">Journal du combat</p>
+          <ol class="journal">
+            <li><span class="r">Round 2</span><span class="death">Le cultiste armé est mort.</span></li>
+            <li><span class="r">Round 2</span><span>Djoko contre cultiste armé. 1 balle touche (corps), 5 dégâts subis (esquive ratée, 1 degré d'échec).</span></li>
+            <li><span class="r">Round 1</span><span>Marine renégat contre Vex Morrow. 1 balle touche (bras droit), 12 dégâts subis.</span></li>
+            <li><span class="r">Round 1</span><span>Vex Morrow contre marine renégat. Raté.</span></li>
+          </ol>
+        </div>
+      </div>
     </div>
   </section>
 
   <!-- 11 -->
   <section class="screen" aria-labelledby="e11">
-    <h2 id="e11">11. Abandon : confirmation</h2>
-    <p class="note">Petite modale de confirmation. Elle rappelle ce qui se passe : la séquence en cours est annulée, les PV déjà perdus restent perdus. Le bouton de confirmation est orange, le bouton par défaut est « Continuer le combat ».</p>
-    <div class="scroll-x"><div class="vp" style="width:660px">
-      <div class="stage" style="min-height:420px">
-        <div class="sheet narrow" role="alertdialog" aria-modal="true" aria-labelledby="m11" aria-describedby="m11d">
-          <div class="modal-head"><h2 id="m11">Abandonner le combat ?</h2></div>
-          <div class="modal-body"><p id="m11d" style="margin:0">Le combat s'arrête pour toute la table. L'esquive en attente du marine renégat est annulée, sans dégâts. Les points de vie déjà perdus restent perdus.</p></div>
-          <div class="modal-foot"><div class="foot-row" style="justify-content:flex-end"><button class="btn ghost" type="button">Continuer le combat</button><button class="btn danger" type="button">Abandonner</button></div></div>
+    <h2 id="e11">11. Vue MJ : joueur déconnecté pendant son tour</h2>
+    <p class="note">Le message prend la place du panneau d'action, avec les deux choix prévus : attendre ou abandonner. « Passer le tour » reste possible. Quand le joueur revient, le message disparaît seul.</p>
+    <div class="cw" role="dialog" aria-labelledby="m11" style="max-width:820px">
+      <div class="cw-head"><h2 id="m11">Combat</h2><span class="round-chip">Round 2</span><span class="grow"></span><button class="icon-btn" type="button"><svg width="16" height="16" aria-hidden="true"><use href="#ico-min"/></svg>Réduire</button></div>
+      <div class="cw-body single">
+        <div class="msg-warn" role="alert">
+          <p style="margin:0"><strong>Djoko est déconnecté et c'est son tour.</strong> Le combat est en pause jusqu'à son retour.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button">Attendre son retour</button><button class="btn ghost sm" type="button">Passer son tour</button><button class="btn danger-ghost sm" type="button">Abandonner le combat</button></div>
         </div>
       </div>
-    </div></div>
+    </div>
   </section>
 
   <!-- 12 -->
   <section class="screen" aria-labelledby="e12">
-    <h2 id="e12">12. Fins de combat : victoire, défaite, abandon</h2>
-    <p class="note">Le même écran de fin s'affiche chez le MJ et chez tous les joueurs, à la place du panneau de combat. Récapitulatif : nombre de rounds et morts de chaque camp. Le MJ seul voit le bouton « Fermer le combat », qui libère la table. Les joueurs voient « En attente du Maître de Jeu ».</p>
-    <div class="row">
-      <div class="scroll-x"><div class="vp" style="width:440px"><div style="padding:16px">
-        <section class="focus-card end" aria-labelledby="f12a"><p class="eyebrow">Combat terminé</p><h2 id="f12a" class="focus-title ok" role="status">Victoire, tous les ennemis sont morts</h2>
-          <ul class="recap"><li><span class="k">Rounds</span><span class="v">3</span></li><li><span class="k">Ennemis morts</span><span class="v">2 sur 2</span></li><li><span class="k">Joueurs morts</span><span class="v">0 sur 2</span></li></ul>
-          <button class="btn block" type="button">Fermer le combat</button><p class="calc">Vue MJ</p></section>
-      </div></div></div>
-      <div class="scroll-x"><div class="vp" style="width:440px"><div style="padding:16px">
-        <section class="focus-card end" aria-labelledby="f12b"><p class="eyebrow">Combat terminé</p><h2 id="f12b" class="focus-title ko" role="status">Défaite, tous les personnages joueurs sont tombés</h2>
-          <ul class="recap"><li><span class="k">Rounds</span><span class="v">4</span></li><li><span class="k">Ennemis morts</span><span class="v">1 sur 2</span></li><li><span class="k">Joueurs morts</span><span class="v">2 sur 2</span></li></ul>
-          <p class="summary">En attente du Maître de Jeu.</p><p class="calc">Vue Joueur</p></section>
-      </div></div></div>
-      <div class="scroll-x"><div class="vp" style="width:440px"><div style="padding:16px">
-        <section class="focus-card end" aria-labelledby="f12c"><p class="eyebrow">Combat terminé</p><h2 id="f12c" class="focus-title" role="status">Combat abandonné par le Maître de Jeu</h2>
-          <ul class="recap"><li><span class="k">Rounds</span><span class="v">2</span></li><li><span class="k">Ennemis morts</span><span class="v">1 sur 2</span></li><li><span class="k">Joueurs morts</span><span class="v">0 sur 2</span></li></ul>
-          <p class="summary">L'attaque en cours a été annulée. Les points de vie perdus restent perdus.</p></section>
-      </div></div></div>
+    <h2 id="e12">12. Abandon : confirmation</h2>
+    <p class="note">La confirmation s'ouvre au dessus de la fenêtre de combat. Elle rappelle ce qui sera perdu et ce qui reste. Le bouton par défaut est « Continuer le combat ».</p>
+    <div class="vp" style="width:820px;min-height:360px">
+      <div class="cw dim" aria-hidden="true" style="border:none;border-radius:0;max-width:none"><div class="cw-head"><h2>Combat</h2><span class="round-chip">Round 2</span></div><div class="cw-body"><div class="skel"></div><div class="skel"></div></div></div>
+      <div class="confirm">
+        <div class="sheet narrow" role="alertdialog" aria-modal="true" aria-labelledby="m12" aria-describedby="m12d">
+          <div class="modal-head"><h2 id="m12">Abandonner le combat ?</h2></div>
+          <div class="modal-body"><p id="m12d" style="margin:0">L'esquive en attente de Djoko sera annulée, sans dégâts. Les PV déjà perdus restent perdus. Tous les joueurs verront que le combat est abandonné.</p></div>
+          <div class="modal-foot" style="flex-direction:row;justify-content:flex-end"><button class="btn danger" type="button">Abandonner</button><button class="btn" type="button">Continuer le combat</button></div>
+        </div>
+      </div>
     </div>
   </section>
 
   <!-- 13 -->
   <section class="screen" aria-labelledby="e13">
-    <h2 id="e13">13. Chargement et refus du serveur</h2>
-    <p class="note">À gauche, après un rechargement de page ou un redémarrage du serveur, le panneau garde sa place et montre des lignes de squelette jusqu'au premier snapshot. Le combat reprend au même round, avec le même combattant actif. À droite, une requête refusée (attaque hors tour, cible morte, mauvais joueur) : le message du serveur s'affiche dans la modale, rien ne change.</p>
+    <h2 id="e13">13. Fins de combat : victoire, défaite, abandon</h2>
+    <p class="note">La fin s'affiche dans la fenêtre de combat chez tout le monde, avec un récapitulatif. Un seul bouton « Fermer » qui retire aussi le bandeau de l'en tête.</p>
     <div class="row">
-      <div class="scroll-x"><div class="vp" style="width:560px"><div style="padding:16px">
-        <section class="block combat" aria-busy="true" aria-labelledby="h13"><div class="block-head"><h2 id="h13">Combat en cours</h2><p class="wait" role="status"><span class="spinner" aria-hidden="true"></span>Chargement du combat…</p></div>
-          <div class="block-body"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></section>
-      </div></div></div>
-      <div class="scroll-x"><div class="vp" style="width:760px"><div style="padding:16px;display:flex;flex-direction:column;gap:10px">
-        <p class="msg-error" role="alert"><svg width="16" height="16" aria-hidden="true"><use href="#ico-err"/></svg>Ce n'est pas le tour de ce combattant.</p>
-        <p class="msg-error" role="alert"><svg width="16" height="16" aria-hidden="true"><use href="#ico-err"/></svg>Le cultiste armé est mort : choisissez une autre cible.</p>
-        <p class="msg-error" role="alert"><svg width="16" height="16" aria-hidden="true"><use href="#ico-err"/></svg>Ce jet d'initiative appartient à un autre joueur.</p>
-        <p class="msg-error" role="alert"><svg width="16" height="16" aria-hidden="true"><use href="#ico-err"/></svg>Le serveur ne répond pas. Le combat est conservé, réessayez dans un instant.</p>
-      </div></div></div>
+      <div class="cw" style="width:440px"><div class="cw-body single"><section class="focus-card end" aria-labelledby="f13a" style="border:none"><p class="eyebrow">Combat terminé</p><h2 id="f13a" class="focus-title ok" role="status">Victoire, tous les ennemis sont morts</h2>
+        <ul class="recap"><li><span class="k">Rounds</span><span class="v">4</span></li><li><span class="k">Ennemis morts</span><span class="v">2</span></li><li><span class="k">Alliés morts</span><span class="v">0</span></li></ul>
+        <button class="btn" type="button">Fermer</button></section></div></div>
+      <div class="cw" style="width:440px"><div class="cw-body single"><section class="focus-card end" aria-labelledby="f13b" style="border:none"><p class="eyebrow">Combat terminé</p><h2 id="f13b" class="focus-title ko" role="status">Défaite, tous les personnages joueurs sont tombés</h2>
+        <ul class="recap"><li><span class="k">Rounds</span><span class="v">3</span></li><li><span class="k">Ennemis morts</span><span class="v">1</span></li><li><span class="k">Alliés morts</span><span class="v">2</span></li></ul>
+        <button class="btn" type="button">Fermer</button></section></div></div>
+      <div class="cw" style="width:440px"><div class="cw-body single"><section class="focus-card end" aria-labelledby="f13c" style="border:none"><p class="eyebrow">Combat terminé</p><h2 id="f13c" class="focus-title" role="status">Combat abandonné par le Maître de Jeu</h2>
+        <p class="summary">Les PV perdus pendant le combat sont conservés.</p>
+        <button class="btn" type="button">Fermer</button></section></div></div>
     </div>
   </section>
 
   <!-- 14 -->
   <section class="screen" aria-labelledby="e14">
-    <h2 id="e14">14. Téléphone, 375 px</h2>
-    <p class="note">Une seule colonne. La modale des participants devient une feuille en bas d'écran, les deux listes l'une sous l'autre. Côté joueur : bandeau « À vous de jouer » et carte d'action en premier, puis le panneau de combat. Dans une ligne de combattant, la barre de PV passe sous le nom.</p>
+    <h2 id="e14">14. Chargement et refus du serveur</h2>
+    <p class="note">Au rechargement ou après un redémarrage, la fenêtre s'ouvre sur un squelette puis reprend au même round. Les refus du serveur s'affichent dans le panneau d'action, sans fermer la fenêtre, et rien ne change dans le combat.</p>
+    <div class="grid-2">
+      <div class="cw" aria-busy="true" aria-labelledby="m14"><div class="cw-head"><h2 id="m14">Combat</h2><span class="grow"></span><p class="wait" role="status"><span class="spinner" aria-hidden="true"></span>Reprise du combat en cours…</p></div><div class="cw-body"><div class="pane"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div><div class="pane"><div class="skel" style="height:160px"></div></div></div></div>
+      <div class="pane">
+        <p class="msg-error" role="alert"><svg width="16" height="16" aria-hidden="true"><use href="#ico-err"/></svg>Ce n'est pas le tour de ce combattant.</p>
+        <p class="msg-error" role="alert"><svg width="16" height="16" aria-hidden="true"><use href="#ico-err"/></svg>Le cultiste armé est mort : choisissez une autre cible.</p>
+        <p class="msg-error" role="alert"><svg width="16" height="16" aria-hidden="true"><use href="#ico-err"/></svg>Ce jet d'initiative appartient à un autre joueur.</p>
+        <p class="msg-error" role="alert"><svg width="16" height="16" aria-hidden="true"><use href="#ico-err"/></svg>Le serveur ne répond pas. Le combat est conservé, réessayez dans un instant.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 15 -->
+  <section class="screen" aria-labelledby="e15">
+    <h2 id="e15">15. Téléphone, 375 px</h2>
+    <p class="note">La fenêtre de combat prend tout l'écran. L'action passe en premier, l'ordre de jeu en dessous. Réduite, elle devient une barre fixe en bas de l'écran, toujours à portée du pouce.</p>
     <div class="row">
-      <div><p class="label-dev">Participants, MJ</p><div class="vp vp-375">
-        <div class="stage">
-          <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="m14">
-            <div class="modal-head"><h2 id="m14">Lancer un combat</h2><button class="close-x" type="button" aria-label="Fermer"><svg width="16" height="16" aria-hidden="true"><use href="#ico-x"/></svg></button></div>
-            <div class="modal-body">
-              <fieldset class="field"><legend><span class="n">1</span> Personnages joueurs</legend><div class="checks"><label class="check on"><input type="checkbox" checked><span><span class="nm">Djoko</span><span class="sub">Agilité 48</span></span></label><label class="check on"><input type="checkbox" checked><span><span class="nm">Vex Morrow</span><span class="sub">Agilité 41</span></span></label></div></fieldset>
-              <fieldset class="field"><legend><span class="n">2</span> Personnages non joueurs</legend><div class="checks"><label class="check on"><input type="checkbox" checked><span><span class="nm">Cultiste armé</span><span class="sub">Agilité 30</span></span></label><label class="check"><input type="checkbox"><span><span class="nm">Marine renégat</span><span class="sub">Agilité 45</span></span></label></div></fieldset>
-            </div>
-            <div class="modal-foot"><p class="summary"><strong>2 joueurs</strong> contre <strong>1 PNJ</strong>.</p><button class="btn block" type="button">Lancer l'initiative</button></div>
+      <div><p class="label-dev">MJ, participants</p><div class="vp vp-375"><div style="flex:1;position:relative"><div class="layer">
+        <div class="cw" role="dialog" aria-modal="true" aria-labelledby="m15a">
+          <div class="cw-head"><h2 id="m15a">Nouveau combat</h2><span class="mini-step">1 sur 3</span><span class="grow"></span><button class="close-x" type="button" aria-label="Fermer"><svg width="16" height="16" aria-hidden="true"><use href="#ico-x"/></svg></button></div>
+          <div class="cw-body" style="flex:1">
+            <fieldset class="field"><legend>Personnages joueurs</legend><div class="checks"><label class="check on"><input type="checkbox" checked><span><span class="nm">Djoko</span><span class="sub">Agilité 48</span></span></label><label class="check on"><input type="checkbox" checked><span><span class="nm">Vex Morrow</span><span class="sub">Agilité 41</span></span></label></div></fieldset>
+            <fieldset class="field"><legend>Personnages non joueurs</legend><div class="checks"><label class="check on"><input type="checkbox" checked><span><span class="nm">Cultiste armé</span><span class="sub">Agilité 30</span></span></label><label class="check"><input type="checkbox"><span><span class="nm">Marine renégat</span><span class="sub">Agilité 45</span></span></label></div></fieldset>
+          </div>
+          <div class="cw-foot" style="flex-direction:column;align-items:stretch"><p class="summary"><strong>2 joueurs</strong> contre <strong>1 PNJ</strong>.</p><button class="btn block" type="button">Passer à l'initiative</button></div>
+        </div>
+      </div></div></div></div>
+
+      <div><p class="label-dev">Joueur, à vous de jouer</p><div class="vp vp-375"><div style="flex:1;position:relative"><div class="layer">
+        <div class="cw" role="dialog" aria-modal="true" aria-labelledby="m15b">
+          <div class="cw-head"><h2 id="m15b">Combat</h2><span class="round-chip">Round 2</span><span class="grow"></span><button class="icon-btn" type="button" aria-label="Réduire la fenêtre de combat"><svg width="16" height="16" aria-hidden="true"><use href="#ico-min"/></svg></button></div>
+          <div class="cw-body">
+            <div class="act"><p class="act-step">À vous de jouer</p><h3>Attaquez le marine renégat</h3><p class="lead">Pistolet laser, coup par coup.</p><button class="btn big" type="button">Lancer le jet d'attaque</button></div>
+            <ol class="order compact">
+              <li class="fighter active" aria-current="true"><span class="rank">1</span><div class="who"><span class="name">Djoko <span class="mine">Vous</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:86%"></div></div><span class="pv-val">112<span> / 130</span></span></div></li>
+              <li class="fighter dead"><span class="rank">2</span><div class="who"><span class="name">Cultiste armé <span class="dead-tag" style="color:var(--danger-strong)">Mort</span></span></div></li>
+              <li class="fighter"><span class="rank">3</span><div class="who"><span class="name">Vex Morrow</span></div><div class="pv"><div class="pv-track"><div class="pv-fill blesse" style="width:65%"></div></div><span class="pv-val">22<span> / 34</span></span></div></li>
+              <li class="fighter"><span class="rank">4</span><div class="who"><span class="name">Marine renégat <span class="camp pnj">PNJ</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill blesse" style="width:78%"></div></div><span class="pv-val">31<span> / 40</span></span></div></li>
+            </ol>
           </div>
         </div>
+      </div></div></div></div>
+
+      <div><p class="label-dev">Spectatrice, fenêtre réduite</p><div class="vp vp-375">
+        <header class="top"><div class="brand"><svg width="28" height="28" aria-hidden="true"><use href="#logo"/></svg><div><p class="brand-title">AUSPEX</p><p class="brand-sub">Sœur Ilse</p></div></div></header>
+        <div class="pl-grid"><section class="block id-card"><div class="id-top"><div class="avatar" aria-hidden="true" style="background:#6a43a8">I</div><div><h2 class="id-name">Sœur Ilse</h2><p class="id-cls">Sororitas</p></div></div></section><div class="skel"></div><div class="skel"></div></div>
+        <div class="dock"><span class="live-dot" aria-hidden="true"></span><p><strong>Combat en cours, round 2</strong>Tour de Vex Morrow</p><button class="btn sm" type="button">Suivre</button></div>
       </div></div>
 
-      <div><p class="label-dev">Joueur actif</p><div class="vp vp-375">
-        <header class="top"><div class="brand"><svg width="28" height="28" aria-hidden="true"><use href="#logo"/></svg><div><p class="brand-title">AUSPEX</p><p class="brand-sub">Table HK-3527</p></div></div></header>
-        <div class="pl-grid">
-          <p class="turn-banner" role="status"><svg width="22" height="22" aria-hidden="true"><use href="#ico-sword"/></svg>À vous de jouer</p>
-          <section class="focus-card turn" aria-labelledby="f14"><p class="eyebrow">Round 2</p><h2 id="f14" class="focus-title">Attaquez le marine renégat</h2><p class="explain">Pistolet laser. Vous touchez si le dé fait 44 ou moins.</p><button class="btn big" type="button">Lancer le jet d'attaque</button></section>
-          <section class="block combat" aria-labelledby="h14"><div class="block-head"><h2 id="h14">Combat en cours</h2><p>Round 2</p></div>
-            <div class="block-body"><ol class="order">
-              <li class="fighter active" aria-current="true"><span class="rank">1</span><div class="who"><span class="name">Djoko <span class="now-tag">À son tour</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill blesse" style="width:86%"></div></div><span class="pv-val">112<span> / 130</span></span></div></li>
-              <li class="fighter dead"><span class="rank">2</span><div class="who"><span class="name">Cultiste armé</span><span class="meta"><span class="dead-tag"><svg width="14" height="14" aria-hidden="true"><use href="#ico-skull"/></svg>Mort</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:0"></div></div><span class="pv-val">0<span> / 12</span></span></div></li>
-              <li class="fighter"><span class="rank">3</span><div class="who"><span class="name">Vex Morrow</span></div><div class="pv"><div class="pv-track"><div class="pv-fill blesse" style="width:65%"></div></div><span class="pv-val">22<span> / 34</span></span></div></li>
-              <li class="fighter"><span class="rank">4</span><div class="who"><span class="name">Marine renégat <span class="camp pnj">PNJ</span></span></div><div class="pv"><div class="pv-track"><div class="pv-fill" style="width:78%"></div></div><span class="pv-val">31<span> / 40</span></span></div></li>
-            </ol></div></section>
-        </div>
-      </div></div>
-
-      <div><p class="label-dev">Spectateur, fin du combat</p><div class="vp vp-375">
-        <header class="top"><div class="brand"><svg width="28" height="28" aria-hidden="true"><use href="#logo"/></svg><div><p class="brand-title">AUSPEX</p><p class="brand-sub">Table HK-3527</p></div></div></header>
-        <div class="pl-grid">
-          <section class="focus-card end" aria-labelledby="f14b"><p class="eyebrow">Combat terminé</p><h2 id="f14b" class="focus-title ok" role="status">Victoire, tous les ennemis sont morts</h2>
-            <ul class="recap"><li><span class="k">Rounds</span><span class="v">3</span></li><li><span class="k">Ennemis morts</span><span class="v">2 sur 2</span></li></ul>
-            <p class="summary">En attente du Maître de Jeu.</p></section>
-          <p class="status-line">Vous n'avez pas participé à ce combat.</p>
-        </div>
-      </div></div>
+      <div><p class="label-dev">Fin du combat</p><div class="vp vp-375"><div style="flex:1;position:relative"><div class="layer">
+        <div class="cw"><div class="cw-body single" style="flex:1;align-content:center"><section class="focus-card end" aria-labelledby="f15" style="border:none"><p class="eyebrow">Combat terminé</p><h2 id="f15" class="focus-title ok" role="status">Victoire, tous les ennemis sont morts</h2><ul class="recap"><li><span class="k">Rounds</span><span class="v">4</span></li><li><span class="k">Ennemis morts</span><span class="v">2</span></li></ul><button class="btn block" type="button">Fermer</button></section></div></div>
+      </div></div></div></div>
     </div>
   </section>
 </div>
