@@ -161,12 +161,12 @@ export const dragonScenario = {
     escape: {
       title: "Le dragon s'envole, l'équipe survit",
       image: img('fin-fuite', "Le dragon blessé brise un vitrail et s'envole dans la nuit, l'équipe le regarde partir."),
-      text: 'Blessé, le dragon brise un vitrail et disparaît dans la nuit. Il reviendra peut être.',
+      text: 'Le dragon brise un vitrail et disparaît dans la nuit. Il reviendra peut-être.',
     },
     retreat: {
       title: "L'équipe bat en retraite",
       image: img('fin-retraite', 'Soutenu par Ysolde et Brannoc, Aldric blessé descend l\'escalier en retraite.'),
-      text: "Aldric tombe à genoux. Ysolde et Brannoc le soutiennent et dévalent l'escalier. Ils reviendront, mieux préparés.",
+      text: "Les flammes du dragon emportent l'équipe. Le château de Pierrenoire garde son secret, pour cette fois.",
     },
   },
 }

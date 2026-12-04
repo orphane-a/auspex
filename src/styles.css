@@ -1826,8 +1826,8 @@ input {
   aspect-ratio: auto;
 }
 .demo-pop-body > .guide-end {
-  flex: 0 1 auto;
-  min-height: 0;
+  /* Ticket 107 : sur téléphone, la fin ne se tasse plus sous son contenu ; la popin défile. */
+  flex: none;
 }
 .demo-pop-body > :not(.demo-figure, .guide-end),
 .guide-end > :not(.demo-figure) {
