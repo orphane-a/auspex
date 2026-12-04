@@ -65,20 +65,39 @@ function launchTestTarget({ skill, malus }) {
   return { el: findButton(modal, '.modal-foot .btn', (t) => t.includes("Transmettre l'ordre")), hint: "Transmettre l'ordre" }
 }
 
-function attackModalTarget({ attacker, defender, weapon, fireModeLabel }) {
-  const modal = openModal('Engager le combat')
-  if (!modal) return { el: gmAction('Lancer une attaque'), hint: 'Lancer une attaque' }
-  const group = (who) => (who.type === 'npc' ? 'PNJ' : 'Joueurs')
-  const atk = pickInGroup(field(modal, 1), group(attacker), attacker.name)
-  if (atk && !isActive(atk)) return { el: atk, hint: `Attaquant : ${attacker.name}` }
-  const def = pickInGroup(field(modal, 2), group(defender), defender.name)
-  if (def && !isActive(def)) return { el: def, hint: `Cible : ${defender.name}` }
-  const weaponField = field(modal, 3)
-  const w = weaponField && [...weaponField.querySelectorAll('.pick')].find((b) => text(b.querySelector('.pick-name') || b) === weapon)
-  if (w && !isActive(w)) return { el: w, hint: weapon }
-  const mode = findButton(field(modal, 4), '.chipb', (t) => t === fireModeLabel)
-  if (mode && !isActive(mode)) return { el: mode, hint: fireModeLabel }
-  return { el: findButton(modal, '.modal-foot .btn', (t) => t.includes('Engager le combat')), hint: 'Engager le combat' }
+// Fenêtre de combat (ticket 107). Réduite, on montre le bandeau qui la rouvre.
+function combatWindow() {
+  return document.querySelector('.cw')
+}
+function reopenCombat() {
+  const pill = findButton(document, '.cpill', () => true)
+  return pill ? { el: pill, hint: 'Revenir au combat' } : null
+}
+
+function launchCombatTarget({ names }) {
+  const cw = combatWindow()
+  if (!cw) return reopenCombat() || { el: gmAction('Lancer un combat'), hint: 'Lancer un combat' }
+  for (const name of names) {
+    const box = [...cw.querySelectorAll('.cw-check')].find((l) => text(l.querySelector('.nm') || l).startsWith(name))
+    if (box && !box.classList.contains('on') && !box.classList.contains('dis')) return { el: box, hint: name }
+  }
+  return { el: findButton(cw, '.cw-foot .btn', (t) => t.includes("Passer à l'initiative")), hint: "Passer à l'initiative" }
+}
+
+function combatButton(label) {
+  const cw = combatWindow()
+  if (!cw) return reopenCombat()
+  return { el: findButton(cw, '.btn', (t) => t.startsWith(label)), hint: label }
+}
+
+function combatTurnTarget() {
+  const cw = combatWindow()
+  if (!cw) return reopenCombat()
+  if (!cw.querySelector('.cw-tgt.on')) {
+    const first = [...cw.querySelectorAll('.cw-tgt')].find((b) => b.getAttribute('aria-disabled') !== 'true')
+    return first ? { el: cw.querySelector('.cw-targets'), hint: 'Choisissez une cible' } : null
+  }
+  return { el: findButton(cw, '.cw-launch', () => true), hint: "Lancer l'attaque" }
 }
 
 // Ticket 102 : marge autour du bouton visé, partagée par le cadre qui pulse et par la
@@ -97,10 +116,16 @@ export function resolveTarget(target) {
   switch (target.kind) {
     case 'launchTest':
       return launchTestTarget(target)
-    case 'attackModal':
-      return attackModalTarget(target)
-    case 'npcDodge':
-      return { el: findButton(document, '.attack-live .btn', (t) => t.includes('esquive du PNJ')), hint: 'Esquive du dragon' }
+    case 'launchCombat':
+      return launchCombatTarget(target)
+    case 'combatTurn':
+      return combatTurnTarget()
+    case 'combatInitiative':
+      return combatButton('Lancer mon initiative')
+    case 'combatAttackRoll':
+      return combatButton("Lancer le jet d'attaque")
+    case 'combatDodge':
+      return combatButton('Lancer mon esquive')
     // Le même bouton sert au test (« Lancer le dé ») et à l'attaque (« Lancer l'attaque ») :
     // le repère reprend son libellé.
     case 'playerRoll': {

@@ -48,9 +48,9 @@ export const dragonScenario = {
       avatar: avatarDataUri({ color: '#2f5fb8', initial: 'A' }),
       pvBase: 40,
       armor: armor(4, { tete: 3 }),
-      characteristics: { For: 45, Agi: 35, Int: 25, Per: 35, Vol: 40, Cha: 35, Dex: 70 },
+      characteristics: { For: 45, Agi: 35, Int: 25, Per: 35, Vol: 40, Cha: 35, Dex: 75 },
       skills: skills({ Perception: 35, Discrétion: 25, Athlétisme: 55, Fouille: 30, 'Connaissance des arcanes': 20, Esquive: 40 }),
-      weapons: [{ name: 'Épée longue', modeRaw: null, mode: MELEE, damage: 12 }],
+      weapons: [{ name: 'Épée longue', modeRaw: null, mode: MELEE, damage: 10 }],
     },
     {
       name: 'Ysolde',
@@ -61,11 +61,11 @@ export const dragonScenario = {
       avatar: avatarDataUri({ color: '#2c6b44', initial: 'Y' }),
       pvBase: 32,
       armor: armor(2),
-      characteristics: { For: 30, Agi: 50, Int: 30, Per: 50, Vol: 30, Cha: 30, Dex: 50 },
+      characteristics: { For: 30, Agi: 50, Int: 30, Per: 50, Vol: 30, Cha: 30, Dex: 70 },
       skills: skills({ Perception: 55, Discrétion: 60, Athlétisme: 40, Fouille: 35, 'Connaissance des arcanes': 25, Esquive: 50 }),
       weapons: [
-        { name: 'Arc long', modeRaw: 'C/-/-', mode: SINGLE_SHOT, damage: 9 },
-        { name: 'Dague', modeRaw: null, mode: MELEE, damage: 6 },
+        { name: 'Arc long', modeRaw: 'C/-/-', mode: SINGLE_SHOT, damage: 10 },
+        { name: 'Dague', modeRaw: null, mode: MELEE, damage: 10 },
       ],
     },
     {
@@ -77,26 +77,26 @@ export const dragonScenario = {
       avatar: avatarDataUri({ color: '#6a43a8', initial: 'B' }),
       pvBase: 26,
       armor: armor(1),
-      characteristics: { For: 20, Agi: 30, Int: 55, Per: 40, Vol: 50, Cha: 35, Dex: 35 },
+      characteristics: { For: 20, Agi: 30, Int: 55, Per: 40, Vol: 50, Cha: 35, Dex: 65 },
       skills: skills({ Perception: 40, Discrétion: 30, Athlétisme: 20, Fouille: 50, 'Connaissance des arcanes': 65, Esquive: 30 }),
-      weapons: [{ name: 'Bâton ferré', modeRaw: null, mode: MELEE, damage: 7 }],
+      weapons: [{ name: 'Bâton ferré', modeRaw: null, mode: MELEE, damage: 10 }],
     },
   ],
-  // Combat réglé pour une démo courte (retour du 22/11 : trop d'échecs). Aldric touche
-  // 7 fois sur 10 (Dex 70), le dragon esquive peu (Agi 20 ÷ 2, sans bonus) et tombe en
-  // deux coups d'épée (20 PV, armure 2). Il frappe juste lui aussi (Dex 65), sans
-  // pouvoir abattre Aldric en trois tours (griffes 10 moins armure 4).
+  // Combat facile (retour du ticket 107) : le dragon tombe en 3 coups, quel que soit
+  // le héros qui frappe et la zone touchée (30 PV, aucune armure, 10 dégâts par
+  // arme). Les héros touchent souvent (Dex 65 à 75), le dragon esquive peu (Agi 20
+  // ÷ 2) et frappe mollement (Dex 40, 8 dégâts) : l'équipe a le temps de gagner.
   npc: {
     name: 'Le dragon rouge',
     color: '#9c2f22',
     avatar: avatarDataUri({ color: '#9c2f22', pictogram: 'dragon' }),
-    pvBase: 20,
-    armor: armor(2),
+    pvBase: 30,
+    armor: armor(0),
     dodgeBonus: 0,
-    characteristics: { For: 60, Agi: 20, Int: 40, Per: 45, Vol: 50, Cha: 40, Dex: 65 },
+    characteristics: { For: 60, Agi: 20, Int: 40, Per: 45, Vol: 50, Cha: 40, Dex: 40 },
     weapons: [
-      { name: 'Griffes', modeRaw: null, mode: MELEE, damage: 10 },
-      { name: 'Souffle de feu', modeRaw: 'C/-/-', mode: SINGLE_SHOT, damage: 14 },
+      { name: 'Griffes', modeRaw: null, mode: MELEE, damage: 8 },
+      { name: 'Souffle de feu', modeRaw: 'C/-/-', mode: SINGLE_SHOT, damage: 8 },
     ],
   },
   steps: [
@@ -136,28 +136,18 @@ export const dragonScenario = {
       title: 'La salle du trône',
       read: "Au sommet de la tour, un trône brisé. Sur un lit de pièces d'or, le dragon rouge ouvre un œil. La chaleur monte. Aldric lève son épée.",
       image: img('trone', "Dans la salle du trône, le dragon rouge ouvre un œil sur son lit de pièces d'or, face à l'épée d'Aldric."),
-      // Un tour : Aldric frappe, puis le dragon riposte. Après `rounds` tours sans
-      // victoire, le dragon s'envole (fin « escape ») : la démo ne s'éternise jamais.
+      // Combat libre (ticket 107) : le vrai tunnel de combat d'Auspex, sans tours
+      // imposés. Le guide raconte l'attaque en cours et lance les dés des autres ;
+      // le combat dure jusqu'à la mort du dragon ou de toute l'équipe.
       combat: {
-        rounds: 3,
-        turns: [
-          {
-            attacker: { type: 'character', name: 'Aldric' },
-            defender: { type: 'npc' },
-            weapon: 'Épée longue',
-            fireMode: 'melee',
-            read: 'Aldric charge et abat son épée sur le dragon.',
-            image: img('attaque-aldric', 'Aldric abat son épée sur le dragon rouge dans une gerbe d\'étincelles.'),
-          },
-          {
-            attacker: { type: 'npc' },
-            defender: { type: 'character', name: 'Aldric' },
-            weapon: 'Griffes',
-            fireMode: 'melee',
-            read: 'Le dragon rugit et lance ses griffes vers Aldric.',
-            image: img('griffes-dragon', 'Le dragon rugit et lance ses griffes vers Aldric, qui se protège derrière son bouclier.'),
-          },
-        ],
+        heroAttack: {
+          read: "L'équipe s'élance : l'acier et les flèches pleuvent sur le dragon.",
+          image: img('attaque-aldric', "Aldric abat son épée sur le dragon rouge dans une gerbe d'étincelles."),
+        },
+        dragonAttack: {
+          read: 'Le dragon rugit et lance ses griffes vers les héros.',
+          image: img('griffes-dragon', 'Le dragon rugit et lance ses griffes vers Aldric, qui se protège derrière son bouclier.'),
+        },
       },
     },
   ],
@@ -167,6 +157,7 @@ export const dragonScenario = {
       image: img('fin-victoire', 'Le dragon est à terre, Aldric tient une écaille rouge, Ysolde et Brannoc sourient derrière lui.'),
       text: 'Le château retrouve le silence. Aldric, Ysolde et Brannoc repartent avec une écaille rouge en souvenir.',
     },
+    // Combat abandonné par le MJ.
     escape: {
       title: "Le dragon s'envole, l'équipe survit",
       image: img('fin-fuite', "Le dragon blessé brise un vitrail et s'envole dans la nuit, l'équipe le regarde partir."),

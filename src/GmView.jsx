@@ -2,13 +2,12 @@ import { useState } from 'react'
 import Avatar, { FictifBadge, Spinner } from './Avatar.jsx'
 import PvBar, { PvStatusBadge } from './PvBar.jsx'
 import LaunchModal from './LaunchModal.jsx'
-import AttackModal from './AttackModal.jsx'
 import { ATTACK_STEPS, attackStep, malusValue, testOf } from './explain.js'
 import { CloseIcon } from './FocusParts.jsx'
 
 // Tableau de bord MJ (ticket 99) : sur desktop, une grille qui tient dans la hauteur
 // de l'écran. Les actions restent à gauche, seules les listes défilent dans leur bloc.
-export default function GmView({ vals, demo, onManageCharacters }) {
+export default function GmView({ vals, onManageCharacters }) {
   const [copyState, setCopyState] = useState(null) // null | 'ok' | 'error'
 
   // L'API presse-papiers exige un contexte sécurisé : sur une IP du réseau local en
@@ -68,12 +67,6 @@ export default function GmView({ vals, demo, onManageCharacters }) {
             <p id="combat-busy" className="small-hint">
               Un combat est déjà en cours.
             </p>
-          )}
-          {/* Le scénario guidé de la démo scénarise encore ses attaques une par une. */}
-          {demo && (
-            <button type="button" className="btn ghost block" onClick={vals.openAttack}>
-              Lancer une attaque
-            </button>
           )}
         </section>
 
@@ -208,7 +201,6 @@ export default function GmView({ vals, demo, onManageCharacters }) {
       )}
 
       {vals.showLaunch && <LaunchModal vals={vals} />}
-      {vals.showAttack && <AttackModal vals={vals} />}
     </div>
   )
 }

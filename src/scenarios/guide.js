@@ -6,13 +6,11 @@
 //   - `auto`    : l'action que le guide joue lui même pour l'autre côté de la table
 //                 quand on joue seul (jets des compagnons, ordres du MJ, etc.) ;
 //   - `result`  : le texte de suite une fois l'action résolue, avec `canContinue`.
-// Le guide ne passe que par les routes REST existantes : ni le schéma, ni le
-// snapshot, ni les règles de combat ne changent.
-import { attackOutcomeLabel, FIRE_MODE_LABELS } from '../gameLogic.js'
+// Le guide ne passe que par les routes REST existantes, comme une vraie table.
 import { stepOutcome } from './index.js'
 import { malusDisplay } from '../explain.js'
 
-export const INITIAL_PROGRESS = { step: 0, phase: 'story', round: 1, turn: 0, baseAttackId: null, ending: null }
+export const INITIAL_PROGRESS = { step: 0, phase: 'story', baseCombatId: null, ending: null }
 
 // Les identifiants changent à chaque remise à zéro : on retrouve tout par le nom.
 export function castOf(scenario, table) {
@@ -21,12 +19,6 @@ export function castOf(scenario, table) {
   const companions = members.filter((m) => !m.played && m.entity)
   const dragon = table.npcs.find((n) => n.name === scenario.npc.name) || null
   return { members, hero, companions, dragon }
-}
-
-function combatant(side, cast) {
-  if (side.type === 'npc') return cast.dragon ? { type: 'npc', id: cast.dragon.id, name: cast.dragon.name } : null
-  const m = cast.members.find((x) => x.name === side.name)
-  return m?.entity ? { type: 'character', id: m.entity.id, name: m.name } : null
 }
 
 function malusLabel(malus) {
@@ -92,66 +84,122 @@ function testMove({ step, mode, solo, table, cast }) {
   }
 }
 
+// Combat libre (ticket 107) : le guide s'appuie sur le vrai tunnel de combat
+// d'Auspex (`table.combat`, lu avec describeCombat). Le MJ choisit librement les
+// cibles et les armes ; les dés de tous ceux que l'utilisateur ne joue pas sont
+// lancés par le guide, jusqu'à la mort du dragon ou de toute l'équipe.
+const ENDINGS = { victory: 'victory', defeat: 'retreat', abandoned: 'escape' }
+
+// Le combat de la démo : celui en cours, ou fini depuis le début de l'étape.
+function demoCombat(progress, table) {
+  const c = table.combat
+  return c && c.id !== progress.baseCombatId ? c : null
+}
+
 function combatMove({ step, progress, mode, solo, table, cast }) {
-  const turn = step.combat.turns[progress.turn]
-  const attacker = combatant(turn.attacker, cast)
-  const defender = combatant(turn.defender, cast)
-  const base = { turn, round: progress.round, rounds: step.combat.rounds }
-  if (!attacker || !defender) return { ...base, say: 'La table de démo est incomplète. Recommencez la démo.' }
+  const heroId = cast.hero?.entity?.id ?? null
+  const isHero = (f) => !!f && f.isPc && f.id === heroId
+  // Dés lancés par ce guide : tout sauf le héros côté joueur ; à deux, la vue MJ
+  // laisse le héros à la vue joueur et la vue joueur laisse le reste au MJ.
+  const guideRolls = (f) => (mode === 'mj' ? !isHero(f) || solo : solo && !isHero(f))
+  const mjRolls = mode === 'mj' || solo
+  const c = demoCombat(progress, table)
 
-  const a = table.attack
-  const mine =
-    a && a.id !== progress.baseAttackId && a.attacker.type === attacker.type && a.attacker.id === attacker.id && a.defender.type === defender.type && a.defender.id === defender.id
-      ? a
-      : null
-  const fireModeLabel = FIRE_MODE_LABELS[turn.fireMode]
-
-  if (!mine) {
-    if (a && ['pending-attack-roll', 'pending-dodge'].includes(a.outcome)) {
-      return { ...base, say: 'Une autre attaque est en cours. Terminez la ou annulez la avec [X] sur la carte d’attaque.' }
-    }
+  if (!c) {
+    const names = [...cast.members.filter((m) => m.entity).map((m) => m.name), cast.dragon?.name].filter(Boolean)
     if (mode === 'mj') {
       return {
-        ...base,
-        say: `Lancez l'attaque : ${attacker.name} contre ${defender.name}, ${turn.weapon}, ${fireModeLabel.toLowerCase()}.`,
-        target: { kind: 'attackModal', attacker, defender, weapon: turn.weapon, fireModeLabel },
+        say: `Lancez le combat : « Lancer un combat », cochez ${names.join(', ')}, puis passez à l'initiative.`,
+        target: { kind: 'launchCombat', names },
       }
     }
-    if (solo) {
+    if (solo && cast.dragon) {
       return {
-        ...base,
-        say: `${attacker.name} attaque ${defender.name}…`,
+        say: 'Le MJ lance le combat…',
         auto: {
-          kind: 'launchAttack',
-          key: `attack:${progress.round}:${progress.turn}:${progress.baseAttackId}`,
-          payload: { attackerType: attacker.type, attackerId: attacker.id, defenderType: defender.type, defenderId: defender.id, weaponName: turn.weapon, fireMode: turn.fireMode },
+          kind: 'startCombat',
+          key: `combat:${progress.baseCombatId}`,
+          characterIds: cast.members.filter((m) => m.entity).map((m) => m.entity.id),
+          npcIds: [cast.dragon.id],
         },
       }
     }
-    return { ...base, say: `Attendez que le MJ lance l'attaque de ${attacker.name}.` }
+    return { say: 'Attendez que le MJ lance le combat.' }
   }
 
-  if (mine.outcome === 'pending-attack-roll') {
-    if (mode === 'joueur') return { ...base, say: "Cliquez sur « Lancer l'attaque » pour votre jet d'attaque.", target: { kind: 'playerRoll' } }
-    if (solo) return { ...base, say: `${attacker.name} lance son jet d'attaque…`, auto: { kind: 'attackRoll', key: `attackRoll:${mine.id}`, characterId: attacker.id } }
-    return { ...base, say: `En attente du jet d'attaque de ${attacker.name} sur la vue joueur.` }
+  if (c.ended) {
+    const ok = c.result === 'victory'
+    return { result: { ok, text: c.endTitle }, canContinue: true, round: c.round }
   }
 
-  if (mine.outcome === 'pending-dodge') {
-    if (defender.type === 'npc') {
-      if (mode === 'mj') return { ...base, say: `Touché ! Lancez l'esquive de ${defender.name}.`, target: { kind: 'npcDodge' } }
-      if (solo) return { ...base, say: `Touché ! ${defender.name} tente d'esquiver…`, auto: { kind: 'npcDodge', key: `npcDodge:${mine.id}` } }
-      return { ...base, say: `Touché ! Le MJ lance l'esquive de ${defender.name}.` }
+  if (c.phase === 'initiative') {
+    const pending = c.awaitingInitiative.filter((f) => f.isPc)
+    const mine = pending.filter(guideRolls)
+    if (mine.length) {
+      return { say: 'Les compagnons lancent leur initiative…', auto: { kind: 'initiative', key: `ini:${c.id}:${mine.map((f) => f.id).join(',')}`, ids: mine.map((f) => f.id) } }
     }
-    if (mode === 'joueur') return { ...base, say: "Attaque entrante ! Cliquez sur « Lancer l'esquive ».", target: { kind: 'playerDodge' } }
-    if (solo) return { ...base, say: `${defender.name} tente d'esquiver…`, auto: { kind: 'dodge', key: `dodge:${mine.id}`, characterId: defender.id } }
-    return { ...base, say: `En attente de l'esquive de ${defender.name} sur la vue joueur.` }
+    const hero = pending.find(isHero)
+    if (hero && mode === 'joueur') return { say: 'Cliquez sur « Lancer mon initiative » : elle fixe votre place dans l’ordre de jeu.', target: { kind: 'combatInitiative' } }
+    return { say: hero ? `En attente de l'initiative de ${hero.name} sur la vue joueur.` : "Tout le monde a lancé : le combat commence." }
   }
 
-  // « ok » = bonne nouvelle pour l'équipe : Aldric touche, ou le dragon le rate.
-  const heroAttacks = attacker.type === 'character'
-  const ok = heroAttacks ? mine.outcome === 'hit' : mine.outcome !== 'hit'
-  return { ...base, result: { ok, text: attackOutcomeLabel(mine) }, canContinue: true }
+  const a = c.pendingAttack
+  const base = { round: c.round }
+  if (a) {
+    const scene = a.attacker.type === 'npc' ? step.combat.dragonAttack : step.combat.heroAttack
+    const at = { ...base, scene }
+    if (a.outcome === 'pending-attack-roll') {
+      const f = c.attacker
+      if (isHero(f) && mode === 'joueur') return { ...at, say: "Cliquez sur « Lancer le jet d'attaque ».", target: { kind: 'combatAttackRoll' } }
+      if (guideRolls(f)) return { ...at, say: `${f.name} lance son jet d'attaque…`, auto: { kind: 'attackRoll', key: `atk:${a.id}`, characterId: f.id } }
+      return { ...at, say: `En attente du jet d'attaque de ${f?.name} sur la vue joueur.` }
+    }
+    const d = c.defender
+    if (!d?.isPc) {
+      if (mjRolls) return { ...at, say: `Touché ! ${d?.name} tente d'esquiver…`, auto: { kind: 'npcDodge', key: `npcDodge:${a.id}` } }
+      return { ...at, say: `Touché ! Le MJ lance l'esquive de ${d?.name}.` }
+    }
+    if (isHero(d) && mode === 'joueur') return { ...at, say: 'Vous êtes touché ! Cliquez sur « Lancer mon esquive ».', target: { kind: 'combatDodge' } }
+    if (guideRolls(d)) return { ...at, say: `${d.name} tente d'esquiver…`, auto: { kind: 'dodge', key: `dodge:${a.id}`, characterId: d.id } }
+    return { ...at, say: `En attente de l'esquive de ${d.name} sur la vue joueur.` }
+  }
+
+  const active = c.active
+  if (!active) return { ...base, say: 'Le combat continue…' }
+  const scene = active.isPc ? step.combat.heroAttack : step.combat.dragonAttack
+  const at = { ...base, scene }
+  if (mode === 'mj') {
+    return {
+      ...at,
+      say: `Tour de ${active.name} : choisissez une cible et une arme, puis lancez l'attaque. Les dés sont lancés pour vous.`,
+      target: { kind: 'combatTurn' },
+    }
+  }
+  if (solo) {
+    const alive = c.fighters.filter((f) => !f.dead && f.key !== active.key && f.isPc !== active.isPc)
+    // Le dragon vise chacun à son tour ; les héros visent toujours le dragon.
+    const target = alive[(c.round - 1) % Math.max(1, alive.length)]
+    const weapon = active.weapons[0]
+    if (!target || !weapon) return { ...at, say: 'Le combat continue…' }
+    return {
+      ...at,
+      say: `${active.name} attaque ${target.name}…`,
+      auto: {
+        kind: 'launchAttack',
+        key: `launch:${c.id}:${c.round}:${active.key}`,
+        payload: { attackerType: active.type, attackerId: active.id, defenderType: target.type, defenderId: target.id, weaponName: weapon.name, fireMode: weaponFireMode(weapon) },
+      },
+    }
+  }
+  if (isHero(active)) return { ...at, say: 'À vous de jouer : le MJ choisit votre cible et votre arme.' }
+  return { ...at, say: `Tour de ${active.name} : le MJ choisit son attaque.` }
+}
+
+function weaponFireMode(weapon) {
+  if (weapon.mode.melee) return 'melee'
+  if (weapon.mode.single) return 'single'
+  if (weapon.mode.semiCapacity != null) return 'semi'
+  return 'auto'
 }
 
 export function nextMove({ scenario, progress, mode, solo, table }) {
@@ -169,19 +217,10 @@ export function nextMove({ scenario, progress, mode, solo, table }) {
 
 // Rattrapage (retour du 22/11) : à deux, chaque vue avance à son rythme et le MJ
 // peut passer à la suite avant le joueur. Le joueur rejoint alors ce que la table
-// montre déjà : le test d'une étape plus loin, ou l'attaque en cours au combat.
+// montre déjà : le test d'une étape plus loin, ou le combat lancé par le MJ.
 // Jamais de retour en arrière ; rend la même progression si rien ne change.
-function turnOf(step, attack, cast) {
-  return step.combat.turns.findIndex((t) => {
-    const atk = combatant(t.attacker, cast)
-    const def = combatant(t.defender, cast)
-    return atk && def && attack.attacker.type === atk.type && attack.attacker.id === atk.id && attack.defender.type === def.type && attack.defender.id === def.id
-  })
-}
-
 export function syncProgress({ scenario, progress, table }) {
   if (progress.ending) return progress
-  const cast = castOf(scenario, table)
 
   const request = table.request
   if (request) {
@@ -189,35 +228,28 @@ export function syncProgress({ scenario, progress, table }) {
     if (later !== -1) return { ...INITIAL_PROGRESS, step: later, phase: 'play' }
   }
 
-  const a = table.attack
-  const pending = a && ['pending-attack-roll', 'pending-dodge'].includes(a.outcome)
-  if (!pending) return progress
+  const c = table.combat
+  if (!c || c.ended) return progress
   const combatIndex = scenario.steps.findIndex((s) => s.combat)
   if (combatIndex === -1) return progress
-  const turn = turnOf(scenario.steps[combatIndex], a, cast)
-  if (turn === -1) return progress
-  if (progress.step < combatIndex) return { ...INITIAL_PROGRESS, step: combatIndex, phase: 'play', turn }
-  if (progress.step === combatIndex && (progress.phase === 'story' || progress.turn !== turn) && a.id !== progress.baseAttackId) {
-    const round = progress.phase === 'play' && turn < progress.turn ? progress.round + 1 : progress.round
-    return { ...progress, phase: 'play', turn, round }
-  }
+  if (progress.step < combatIndex) return { ...INITIAL_PROGRESS, step: combatIndex, phase: 'play' }
+  if (progress.step === combatIndex && progress.phase === 'story') return { ...progress, phase: 'play', baseCombatId: null }
   return progress
 }
 
-// Progression après « Suite ». Le combat s'arrête dès que le dragon tombe, sinon
-// après le dernier tour du dernier round (le dragon s'envole) ou si le héros tombe.
+// Progression après « Suite ». Au combat, la fin dépend de son issue : victoire,
+// défaite de toute l'équipe, ou abandon par le MJ (le dragon s'envole).
 export function advance({ scenario, progress, table }) {
   const step = scenario.steps[progress.step]
-  if (progress.phase === 'story') return { ...progress, phase: 'play', round: 1, turn: 0, baseAttackId: table.attack?.id ?? null }
+  if (progress.phase === 'story') {
+    // Un combat déjà fini sur la table n'est pas celui de cette étape.
+    const baseCombatId = step.combat && table.combat?.ended ? table.combat.id : null
+    return { ...progress, phase: 'play', baseCombatId }
+  }
   if (step.test) {
     if (progress.step + 1 >= scenario.steps.length) return { ...progress, ending: 'escape' }
     return { ...INITIAL_PROGRESS, step: progress.step + 1 }
   }
-  const cast = castOf(scenario, table)
-  if (cast.dragon && cast.dragon.pv.current <= 0) return { ...progress, ending: 'victory' }
-  if (cast.hero?.entity && cast.hero.entity.pv.current <= 0) return { ...progress, ending: 'retreat' }
-  const baseAttackId = table.attack?.id ?? null
-  if (progress.turn + 1 < step.combat.turns.length) return { ...progress, turn: progress.turn + 1, baseAttackId }
-  if (progress.round < step.combat.rounds) return { ...progress, round: progress.round + 1, turn: 0, baseAttackId }
-  return { ...progress, ending: 'escape' }
+  const c = demoCombat(progress, table)
+  return { ...progress, ending: ENDINGS[c?.result] ?? 'escape' }
 }

@@ -485,15 +485,11 @@ export function createRoutes({ presence, buildSnapshot, autoRollDelayMs }) {
     if (!['npc', 'character'].includes(attackerType) || !['npc', 'character'].includes(defenderType)) {
       return res.status(400).json({ error: 'Camp attaquant ou défenseur invalide.' })
     }
-    // Plus d'attaque isolée (ticket 107, exigence 1), sauf pour le scénario guidé
-    // de la démo qui scénarise encore ses attaques une par une.
+    // Plus d'attaque isolée (ticket 107, exigence 1) : toute attaque se joue dans un combat.
     const combat = combats.activeCombat()
-    if (combat) {
-      const refusal = combatAttackError(combat, attackerType, attackerId, defenderType, defenderId)
-      if (refusal) return res.status(refusal.status).json({ error: refusal.error })
-    } else if (!activeScenario()) {
-      return res.status(409).json({ error: COMBAT_OUTSIDE_ERROR })
-    }
+    if (!combat) return res.status(409).json({ error: COMBAT_OUTSIDE_ERROR })
+    const refusal = combatAttackError(combat, attackerType, attackerId, defenderType, defenderId)
+    if (refusal) return res.status(refusal.status).json({ error: refusal.error })
 
     const attacker = getCombatant(attackerType, attackerId)
     if (!attacker) return res.status(404).json({ error: 'Attaquant introuvable.' })

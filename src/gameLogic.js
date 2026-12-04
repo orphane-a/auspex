@@ -1,6 +1,6 @@
 export const MALUS_OPTIONS = ['+10', '+20', '+30', '+40', '+50']
 
-// Wording shared between the weapon-mode picker (AttackModal) and any other
+// Wording shared between the weapon-mode picker (CombatWindow) and any other
 // place a fire mode needs a human label (V3) — one source of truth so the two
 // never drift apart.
 export const FIRE_MODE_LABELS = {

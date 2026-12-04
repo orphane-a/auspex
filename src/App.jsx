@@ -131,7 +131,7 @@ function TableApp() {
               <MjHome vals={vals} ambianceInitiale={scenario?.ambiance} onGoToDashboard={() => setMjSubView('dashboard')} onStayHome={() => setMjSubView('home')} />
             </div>
           ) : (
-            <GmView vals={vals} demo={!!scenario} onManageCharacters={() => setMjSubView('home')} />
+            <GmView vals={vals} onManageCharacters={() => setMjSubView('home')} />
           )
         ) : vals.myCharacter ? (
           <PlayerView vals={vals} />
