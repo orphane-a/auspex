@@ -48,7 +48,7 @@ function errorText(err) {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
-async function runAuto(auto, vals) {
+async function runAuto(auto) {
   switch (auto.kind) {
     case 'createRequest':
       return api.createRequest({ skill: auto.skill, malus: auto.malus, concernedCharacterIds: auto.ids })
@@ -58,6 +58,15 @@ async function runAuto(auto, vals) {
         await api.rollDice(id)
       }
       return null
+    // Combat libre (ticket 107) : lancement, initiatives, attaques et esquives.
+    case 'startCombat':
+      return api.startCombat(auto.characterIds, auto.npcIds)
+    case 'initiative':
+      for (const [i, id] of auto.ids.entries()) {
+        if (i > 0) await wait(400)
+        await api.rollInitiative(id)
+      }
+      return null
     case 'launchAttack':
       return api.launchAttack(auto.payload)
     case 'attackRoll':
@@ -65,7 +74,7 @@ async function runAuto(auto, vals) {
     case 'dodge':
       return api.rollDodge(auto.characterId)
     case 'npcDodge':
-      return vals.rollNpcDodge()
+      return api.rollNpcDodge()
     default:
       return null
   }
@@ -128,7 +137,7 @@ export default function DemoGuide({ vals, scenario, mode, embedded }) {
     npcs: vals.npcs,
     request: vals.request,
     rolls: vals.rolls,
-    attack: vals.attack,
+    combat: vals.cw.view,
     myCharacterId: vals.myCharacter?.id ?? null,
   }
   const move = nextMove({ scenario, progress, mode, solo, table })
@@ -168,10 +177,15 @@ export default function DemoGuide({ vals, scenario, mode, embedded }) {
   }) // eslint-disable-line react-hooks/exhaustive-deps
 
 
-  // Côté MJ, les compagnons (et le héros quand on joue seul) sont « connectés » par
-  // le guide pour qu'Auspex les compte dans « Toute l'équipe » et accepte l'attaque.
+  // Les compagnons (et le héros quand on joue seul côté MJ) sont « connectés » par
+  // le guide pour qu'Auspex les compte dans « Toute l'équipe » et les accepte au
+  // combat. Côté joueur seul, c'est aussi ce guide qui les connecte (ticket 107).
   const presenceIds =
-    mode === 'mj' ? [...cast.companions.map((m) => m.entity.id), ...(solo && cast.hero?.entity ? [cast.hero.entity.id] : [])] : []
+    mode === 'mj'
+      ? [...cast.companions.map((m) => m.entity.id), ...(solo && cast.hero?.entity ? [cast.hero.entity.id] : [])]
+      : solo
+        ? cast.companions.map((m) => m.entity.id)
+        : []
   useDemoPresence(presenceIds)
 
   // L'autre côté de la table, joué par le guide, avec un léger délai pour qu'on voie
@@ -187,7 +201,7 @@ export default function DemoGuide({ vals, scenario, mode, embedded }) {
       if (doneAutos.current.has(auto.key)) return
       doneAutos.current.add(auto.key)
       try {
-        await runAuto(auto, vals)
+        await runAuto(auto)
         setError('')
       } catch (err) {
         doneAutos.current.delete(auto.key)
@@ -401,15 +415,10 @@ export default function DemoGuide({ vals, scenario, mode, embedded }) {
       <>
         <h3 className="guide-step-title">
           {step.title}
-          {move.turn && (
-            <span className="demo-meta">
-              {' '}
-              · tour {move.round} sur {move.rounds}
-            </span>
-          )}
+          {step.combat && move.round > 0 && <span className="demo-meta"> · round {move.round}</span>}
         </h3>
-        {move.turn && !move.target && <DemoImage image={move.turn.image} />}
-        {move.turn && <p className="demo-story-line">{move.turn.read}</p>}
+        {move.scene && !move.target && <DemoImage image={move.scene.image} />}
+        {move.scene && <p className="demo-story-line">{move.scene.read}</p>}
         {move.rolls?.length > 0 && (
           <ul className="demo-rolls" aria-label="Jets de l'équipe">
             {move.rolls.map(({ member, roll }) => (
@@ -434,7 +443,7 @@ export default function DemoGuide({ vals, scenario, mode, embedded }) {
         )}
         {move.canContinue && (
           <button type="button" className="primary-btn" onClick={onContinue} disabled={busy}>
-            {step.test ? (progress.step + 1 < total ? 'Étape suivante' : 'Terminer') : 'Suite du combat'}
+            {step.test ? (progress.step + 1 < total ? 'Étape suivante' : 'Terminer') : 'Voir la fin'}
           </button>
         )}
       </>

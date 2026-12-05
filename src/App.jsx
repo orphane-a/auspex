@@ -6,6 +6,7 @@ import MjHome from './screens/MjHome.jsx'
 import JoinTable from './screens/JoinTable.jsx'
 import SplitScreen from './SplitScreen.jsx'
 import DiceHelp from './DiceHelp.jsx'
+import CombatWindow, { CombatResumePill } from './CombatWindow.jsx'
 import { useScenario } from './useScenario'
 import DemoGuide from './demo/DemoGuide.jsx'
 import DemoHome from './demo/DemoHome.jsx'
@@ -72,6 +73,8 @@ function TableApp() {
   // la démo passe en Médiéval.
   if (scenarioLoading) return null
 
+  // Fenêtre de combat (ticket 107) : pilotée côté MJ, suivie par tout joueur connecté.
+  const combatRole = vals.loading ? null : activeView === 'mj' ? 'mj' : vals.myCharacter ? 'joueur' : null
   const subtitle = activeView === 'mj' ? 'Maître de jeu' : vals.myCharacter ? `Joueur, table ${vals.tableCode}` : 'Joueur'
   const otherPath = routeView === 'mj' ? '/joueur' : '/mj'
 
@@ -99,6 +102,7 @@ function TableApp() {
           </div>
         )}
         <div className="top-right">
+          {combatRole && <CombatResumePill cw={vals.cw} role={combatRole} />}
           {/* Lien vers l'autre vue, en petit dans la barre plutôt qu'un bandeau qui coûtait de la hauteur. */}
           {routeView && !isEmbedded && (
             <a className="route-link" href={otherPath} target="_blank" rel="noreferrer">
@@ -137,6 +141,8 @@ function TableApp() {
           </div>
         )}
       </main>
+
+      {combatRole && <CombatWindow key={combatRole} cw={vals.cw} role={combatRole} />}
 
       {scenario && !vals.loading && <DemoGuide key={activeView} vals={vals} scenario={scenario} mode={activeView} embedded={isEmbedded} />}
     </div>

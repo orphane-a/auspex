@@ -7,6 +7,8 @@ import { characteristicForSkillName, setLastDamage } from './state.js'
 import { HIT_LOCATIONS, applyDamage, effectiveSkillScore, npcDodgeScore, resolveWeaponDamage, rollD100 } from '../src/gameLogic.js'
 import { isAmbiance } from '../src/ambiances.js'
 import * as db from './db.js'
+import * as combats from './combat.js'
+import { fighterKey } from '../src/gameLogic.js'
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } })
 
@@ -33,6 +35,8 @@ export function createRoutes({ presence, buildSnapshot, autoRollDelayMs }) {
 
   const snapshot = () => buildSnapshot(presence.isConnected)
   function respondWithSnapshot(res, status, extra) {
+    // Un réglage manuel de PV ou une fiche retirée peut tuer un combattant (ticket 107).
+    combats.refreshCombat()
     presence.broadcast()
     res.status(status).json({ ...snapshot(), ...extra })
   }
@@ -349,6 +353,112 @@ export function createRoutes({ presence, buildSnapshot, autoRollDelayMs }) {
     respondWithSnapshot(res, 200, { character })
   })
 
+  // Toute fin de séquence (raté, esquivé, touché) fait avancer le combat en cours
+  // (ticket 107) : journal, morts, fin éventuelle, puis tour suivant.
+  function saveAttack(attack) {
+    db.setAttack(attack)
+    if (['miss', 'dodged', 'hit'].includes(attack.outcome)) combats.afterAttackResolved(attack)
+  }
+
+  // ── Combat en tours (ticket 107) ──────────────────────────────────────────
+  const COMBAT_OUTSIDE_ERROR = 'Lancez d’abord un combat : les attaques se jouent maintenant pendant un combat.'
+
+  // Initiative des fictifs : lancée seule, comme leurs jets d'attaque et d'esquive.
+  function autoInitiative(combatId) {
+    const combat = combats.activeCombat()
+    if (!combat || combat.id !== combatId || combat.phase !== 'initiative') return
+    const pending = combat.fighters.filter((f) => f.type === 'character' && f.auto && !f.dead && !f.initiative)
+    for (const f of pending) combats.rollFighterInitiative(combats.activeCombat(), f.key)
+    if (pending.length) presence.broadcast()
+  }
+
+  router.post('/table/combat', (req, res) => {
+    const characterIds = Array.isArray(req.body?.characterIds) ? req.body.characterIds.map(Number) : []
+    const npcIds = Array.isArray(req.body?.npcIds) ? req.body.npcIds.map(Number) : []
+    if (combats.activeCombat()) return res.status(409).json({ error: 'Un combat est déjà en cours.' })
+    const attack = db.getTableState().attack
+    if (attack && ['pending-attack-roll', 'pending-dodge'].includes(attack.outcome)) {
+      return res.status(409).json({ error: 'Une attaque est déjà en cours. Terminez la ou annulez la avant de lancer un combat.' })
+    }
+    const fighters = []
+    for (const id of [...new Set(characterIds)]) {
+      const c = db.getCharacter(id)
+      if (!c) return res.status(404).json({ error: 'Personnage introuvable.' })
+      if (!c.fictional && !presence.isConnected(c.id)) return res.status(400).json({ error: `${c.name} n'est pas connecté : il ne peut pas rejoindre le combat.` })
+      if (c.pv.current <= 0) return res.status(400).json({ error: `${c.name} est à 0 point de vie : il ne peut pas rejoindre le combat.` })
+      fighters.push(combats.buildFighter('character', c))
+    }
+    for (const id of [...new Set(npcIds)]) {
+      const n = db.getNpc(id)
+      if (!n) return res.status(404).json({ error: 'PNJ introuvable.' })
+      if (n.pv.current <= 0) return res.status(400).json({ error: `${n.name} est à 0 point de vie : il ne peut pas rejoindre le combat.` })
+      fighters.push(combats.buildFighter('npc', n))
+    }
+    if (!fighters.some((f) => f.type === 'character') || !fighters.some((f) => f.type === 'npc')) {
+      return res.status(400).json({ error: 'Choisissez au moins un personnage joueur et un personnage non joueur.' })
+    }
+    const combat = combats.createCombat(fighters)
+    respondWithSnapshot(res, 201)
+    later(() => autoInitiative(combat.id))
+  })
+
+  // Jet d'initiative d'un joueur (exigence 3) : même vérification d'identité que
+  // /table/attack/roll. `forCharacterId` permet de refuser clairement un joueur
+  // qui tenterait de lancer à la place d'un autre.
+  router.post('/table/combat/initiative', (req, res) => {
+    const combat = combats.activeCombat()
+    if (!combat || combat.phase !== 'initiative') return res.status(409).json({ error: "Aucun jet d'initiative en attente." })
+    const characterId = Number(req.body?.characterId)
+    const forId = req.body?.forCharacterId != null ? Number(req.body.forCharacterId) : characterId
+    const fighter = combat.fighters.find((f) => f.key === fighterKey('character', forId))
+    if (forId !== characterId || !fighter) {
+      return res.status(403).json({ error: 'Ce jet d’initiative appartient à un autre joueur.' })
+    }
+    if (fighter.dead) return res.status(409).json({ error: `${fighter.name} est mort.` })
+    if (fighter.initiative) return res.status(409).json({ error: 'Votre initiative est déjà lancée.' })
+    const initiative = combats.rollFighterInitiative(combat, fighter.key)
+    respondWithSnapshot(res, 200, { initiative })
+  })
+
+  // « Passer le tour » (souhaitable 1) : refusé pendant une séquence d'attaque.
+  router.post('/table/combat/skip', (req, res) => {
+    const combat = combats.activeCombat()
+    if (!combat || combat.phase !== 'fighting') return res.status(409).json({ error: 'Aucun combat en cours.' })
+    const attack = db.getTableState().attack
+    if (attack && attack.combatId === combat.id && ['pending-attack-roll', 'pending-dodge'].includes(attack.outcome)) {
+      // Exception (exigence 16) : le joueur dont on attend le jet est déconnecté. La
+      // séquence est alors annulée sans dégâts, et le tour passe.
+      const side = attack.outcome === 'pending-attack-roll' ? attack.attacker : attack.defender
+      const awaited = side.type === 'character' ? db.getCharacter(side.id) : null
+      if (!awaited || awaited.fictional || presence.isConnected(awaited.id)) {
+        return res.status(409).json({ error: 'Une attaque est en cours : attendez sa fin pour passer le tour.' })
+      }
+      db.setAttack(null)
+    }
+    combats.skipTurn(combat)
+    respondWithSnapshot(res, 200)
+  })
+
+  router.post('/table/combat/abandon', (req, res) => {
+    const combat = combats.activeCombat()
+    if (!combat) return res.status(409).json({ error: 'Aucun combat en cours.' })
+    combats.abandonCombat(combat)
+    respondWithSnapshot(res, 200)
+  })
+
+  // Règles d'une attaque pendant un combat (exigences 7 et 8). Renvoie un message
+  // d'erreur, ou null si l'attaque est permise.
+  function combatAttackError(combat, attackerType, attackerId, defenderType, defenderId) {
+    if (combat.phase !== 'fighting') return { status: 409, error: 'Le combat n’a pas encore commencé : des jets d’initiative sont attendus.' }
+    const active = combats.activeFighter(combat)
+    if (!active || active.key !== fighterKey(attackerType, attackerId)) return { status: 409, error: 'Ce n’est pas le tour de ce combattant.' }
+    const target = combat.fighters.find((f) => f.key === fighterKey(defenderType, defenderId))
+    if (!target) return { status: 400, error: 'Cette cible ne participe pas au combat.' }
+    if (target.key === active.key) return { status: 400, error: "Un combattant ne peut pas s'attaquer lui-même." }
+    if (target.dead) return { status: 400, error: `${target.name} est mort : choisissez une autre cible.` }
+    return null
+  }
+
   // Un attaquant ou un défenseur peut être un PNJ ou un personnage, dans n'importe
   // quelle combinaison (V3 §2/§3) — un seul point de lookup pour les deux routes
   // ci-dessous plutôt que de dupliquer le if/else PNJ-ou-personnage partout.
@@ -375,6 +485,11 @@ export function createRoutes({ presence, buildSnapshot, autoRollDelayMs }) {
     if (!['npc', 'character'].includes(attackerType) || !['npc', 'character'].includes(defenderType)) {
       return res.status(400).json({ error: 'Camp attaquant ou défenseur invalide.' })
     }
+    // Plus d'attaque isolée (ticket 107, exigence 1) : toute attaque se joue dans un combat.
+    const combat = combats.activeCombat()
+    if (!combat) return res.status(409).json({ error: COMBAT_OUTSIDE_ERROR })
+    const refusal = combatAttackError(combat, attackerType, attackerId, defenderType, defenderId)
+    if (refusal) return res.status(refusal.status).json({ error: refusal.error })
 
     const attacker = getCombatant(attackerType, attackerId)
     if (!attacker) return res.status(404).json({ error: 'Attaquant introuvable.' })
@@ -425,6 +540,7 @@ export function createRoutes({ presence, buildSnapshot, autoRollDelayMs }) {
       defender: { type: defenderType, id: defender.id },
       weaponName: weapon.name,
       fireMode,
+      combatId: combat?.id ?? null,
       dodgeRoll: null,
       dodgeDegrees: null,
       bullets: null,
@@ -439,7 +555,7 @@ export function createRoutes({ presence, buildSnapshot, autoRollDelayMs }) {
 
     const result = resolveRoll(attacker.characteristics.Dex || 0, null)
     const outcome = result.status === 'fail' ? 'miss' : 'pending-dodge'
-    db.setAttack({ ...base, attackRoll: result.roll, degrees: result.degrees, outcome })
+    saveAttack({ ...base, attackRoll: result.roll, degrees: result.degrees, outcome })
     respondWithSnapshot(res, 200)
     later(() => advanceFictionalAttack(base.id))
   })
@@ -448,7 +564,7 @@ export function createRoutes({ presence, buildSnapshot, autoRollDelayMs }) {
   function resolveCharacterAttackRoll(attack, attacker) {
     const result = resolveRoll(attacker.characteristics.Dex || 0, null)
     const outcome = result.status === 'fail' ? 'miss' : 'pending-dodge'
-    db.setAttack({ ...attack, attackRoll: result.roll, degrees: result.degrees, outcome })
+    saveAttack({ ...attack, attackRoll: result.roll, degrees: result.degrees, outcome })
   }
 
   function isFictionalSide(side) {
@@ -518,14 +634,14 @@ export function createRoutes({ presence, buildSnapshot, autoRollDelayMs }) {
     const { degrees: dodgeDegrees } = degreesFromRoll(dodgeRoll, effectiveEsquive)
 
     if (dodgeRoll <= effectiveEsquive) {
-      db.setAttack({ ...attack, dodgeRoll, dodgeDegrees, outcome: 'dodged' })
+      saveAttack({ ...attack, dodgeRoll, dodgeDegrees, outcome: 'dodged' })
       return { status: 200 }
     }
 
     const result = resolveWeaponDamage(defender, { attackRoll: attack.attackRoll, degrees: attack.degrees, weapon, fireMode: attack.fireMode })
     const updated = updateCombatantPv(attack.defender.type, defender.id, result.newCurrent)
     const locationLabel = HIT_LOCATIONS.find((l) => l.key === result.locationKey).label
-    db.setAttack({
+    saveAttack({
       ...attack,
       dodgeRoll,
       dodgeDegrees,

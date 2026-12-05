@@ -16,8 +16,8 @@ describe('scénario du dragon (ticket 97)', () => {
   it('contient 5 étapes : 4 tests de compétence puis un combat', () => {
     expect(dragonScenario.steps).toHaveLength(5)
     expect(dragonScenario.steps.slice(0, 4).every((s) => s.test && s.success && s.failure)).toBe(true)
-    expect(dragonScenario.steps[4].combat.turns.length).toBeGreaterThan(0)
-    expect(dragonScenario.steps[4].combat.rounds).toBeGreaterThan(0)
+    expect(dragonScenario.steps[4].combat.heroAttack.read).toBeTruthy()
+    expect(dragonScenario.steps[4].combat.dragonAttack.read).toBeTruthy()
   })
 
   it('vise à chaque étape une compétence présente chez les 3 personnages', () => {
@@ -49,17 +49,8 @@ describe('scénario du dragon (ticket 97)', () => {
     }
   })
 
-  it("ne joue qu'Aldric ; chaque tour du combat oppose Aldric et le dragon avec une arme qu'ils portent", () => {
+  it("ne joue qu'Aldric", () => {
     expect(dragonScenario.characters.filter((c) => c.played).map((c) => c.name)).toEqual(['Aldric'])
-    const aldric = dragonScenario.characters.find((c) => c.name === 'Aldric')
-    for (const turn of dragonScenario.steps[4].combat.turns) {
-      const attacker = turn.attacker.type === 'npc' ? dragonScenario.npc : dragonScenario.characters.find((c) => c.name === turn.attacker.name)
-      const weapon = attacker.weapons.find((w) => w.name === turn.weapon)
-      expect(weapon).toBeTruthy()
-      expect(weapon.mode[turn.fireMode] ?? weapon.mode.melee).toBe(true)
-      const names = [turn.attacker.name ?? dragonScenario.npc.name, turn.defender.name ?? dragonScenario.npc.name]
-      expect(names.sort()).toEqual([aldric.name, dragonScenario.npc.name].sort())
-    }
   })
 
   it('a le dragon comme seul PNJ, avec une arme', () => {
@@ -68,22 +59,31 @@ describe('scénario du dragon (ticket 97)', () => {
     expect(dragonScenario.npc.weapons.length).toBeGreaterThan(0)
   })
 
-  // Retour du 22/11 : trop d'échecs pendant le combat. Ces seuils gardent un combat
-  // court et lisible si quelqu'un retouche les chiffres.
-  it('garde un combat court où les coups portent', () => {
-    const { npc, characters, steps } = dragonScenario
-    const aldric = characters.find((c) => c.name === 'Aldric')
-    const sword = aldric.weapons.find((w) => w.name === 'Épée longue')
-    const claws = npc.weapons.find((w) => w.name === 'Griffes')
-    expect(aldric.characteristics.Dex).toBeGreaterThanOrEqual(65)
-    expect(npc.characteristics.Dex).toBeGreaterThanOrEqual(60)
-    expect(npcDodgeScore({ ...npc, dodgeBonus: npc.dodgeBonus })).toBeLessThanOrEqual(15)
-    // Le dragon tombe en deux coups d'épée, quelle que soit la localisation.
+  // Retour du ticket 107 : combat facile, le dragon meurt en 3 coups quel que soit
+  // le héros qui frappe, son arme et la zone touchée.
+  it('fait tomber le dragon en exactement 3 coups, de n’importe quel héros', () => {
+    const { npc, characters } = dragonScenario
     const worstArmor = Math.max(...Object.values(npc.armor))
-    expect(2 * (sword.damage - worstArmor)).toBeGreaterThanOrEqual(npc.pvBase)
-    // Aldric survit à tous les tours du dragon, même touché à chaque fois.
-    const aldricArmor = Math.min(...Object.values(aldric.armor))
-    expect(steps[4].combat.rounds * (claws.damage - aldricArmor)).toBeLessThan(aldric.pvBase)
+    const bestArmor = Math.min(...Object.values(npc.armor))
+    for (const c of characters) {
+      expect(c.characteristics.Dex).toBeGreaterThanOrEqual(65)
+      for (const w of c.weapons) {
+        expect(3 * (w.damage - worstArmor)).toBeGreaterThanOrEqual(npc.pvBase)
+        expect(2 * (w.damage - bestArmor)).toBeLessThan(npc.pvBase)
+      }
+    }
+    expect(npcDodgeScore({ ...npc, dodgeBonus: npc.dodgeBonus })).toBeLessThanOrEqual(15)
+  })
+
+  it('laisse le temps aux héros : le dragon frappe peu et mollement', () => {
+    const { npc, characters } = dragonScenario
+    expect(npc.characteristics.Dex).toBeLessThanOrEqual(45)
+    for (const c of characters) {
+      const armorMin = Math.min(...Object.values(c.armor))
+      const strongest = Math.max(...npc.weapons.map((w) => w.damage))
+      // Chaque héros encaisse au moins 3 coups du dragon.
+      expect(3 * (strongest - armorMin)).toBeLessThan(c.pvBase)
+    }
   })
 
   it('génère des avatars SVG en data URI, de couleurs distinctes', () => {
@@ -95,7 +95,7 @@ describe('scénario du dragon (ticket 97)', () => {
 })
 
 describe('illustrations de la démo', () => {
-  const turns = dragonScenario.steps.flatMap((s) => s.combat?.turns ?? [])
+  const turns = dragonScenario.steps.flatMap((s) => (s.combat ? [s.combat.heroAttack, s.combat.dragonAttack] : []))
   const images = [
     dragonScenario.cover,
     dragonScenario.team,

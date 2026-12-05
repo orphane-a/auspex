@@ -1,6 +1,6 @@
 export const MALUS_OPTIONS = ['+10', '+20', '+30', '+40', '+50']
 
-// Wording shared between the weapon-mode picker (AttackModal) and any other
+// Wording shared between the weapon-mode picker (CombatWindow) and any other
 // place a fire mode needs a human label (V3) — one source of truth so the two
 // never drift apart.
 export const FIRE_MODE_LABELS = {
@@ -220,4 +220,81 @@ export function statusMeta(r) {
     bgCol: r ? (suc ? 'rgba(47,158,90,.07)' : 'rgba(192,96,58,.08)') : 'rgba(26,77,44,.02)',
     textCol: r ? (suc ? '#7dffb0' : '#ff9d6f') : 'rgba(31,122,69,.4)',
   }
+}
+
+// ── Combat en tours (ticket 107) ─────────────────────────────────────────────
+// Règles pures du tunnel de combat : initiative, ordre de jeu, passage de tour,
+// morts et fin. Le serveur (server/combat.js) les applique et persiste l'état.
+
+export function rollD10() {
+  return 1 + Math.floor(Math.random() * 10)
+}
+
+// Dark Heresy 2e : 1d10 plus le chiffre des dizaines de l'Agilité (Agi 34 ⇒ +3).
+export function initiativeBonus(agility) {
+  const value = Number(agility) || 0
+  return Math.max(0, Math.floor(value / 10))
+}
+
+export function rollInitiative(agility, die = rollD10()) {
+  const bonus = initiativeBonus(agility)
+  return { die, bonus, total: die + bonus }
+}
+
+// Ordre de jeu (exigence 6) : initiative décroissante, puis Agilité la plus haute,
+// puis PJ avant PNJ, puis ordre alphabétique. Renvoie les clés des combattants.
+export function initiativeOrder(fighters) {
+  return [...fighters]
+    .sort((a, b) => {
+      const ta = a.initiative?.total ?? -Infinity
+      const tb = b.initiative?.total ?? -Infinity
+      if (tb !== ta) return tb - ta
+      if ((b.agility || 0) !== (a.agility || 0)) return (b.agility || 0) - (a.agility || 0)
+      if (a.type !== b.type) return a.type === 'character' ? -1 : 1
+      return String(a.name).localeCompare(String(b.name), 'fr')
+    })
+    .map((f) => f.key)
+}
+
+export function fighterKey(type, id) {
+  return `${type}:${id}`
+}
+
+// Prochain combattant vivant après `fromIndex` dans l'ordre figé. `wrapped` dit
+// qu'on est repassé par le début : un nouveau round commence. null si personne.
+export function nextFighterIndex(order, fighters, fromIndex) {
+  const alive = new Set(fighters.filter((f) => !f.dead).map((f) => f.key))
+  for (let step = 1; step <= order.length; step++) {
+    const raw = fromIndex + step
+    const index = raw % order.length
+    if (alive.has(order[index])) return { index, wrapped: raw >= order.length }
+  }
+  return null
+}
+
+// Premier combattant vivant de l'ordre, pour ouvrir le round 1.
+export function firstFighterIndex(order, fighters) {
+  const found = nextFighterIndex(order, fighters, -1)
+  return found ? found.index : null
+}
+
+// Fin du combat : victoire quand tous les PNJ sont morts, défaite quand tous les
+// PJ sont tombés (question ouverte 3, valeur par défaut), sinon le combat continue.
+export function combatOutcome(fighters) {
+  const npcs = fighters.filter((f) => f.type === 'npc')
+  const pcs = fighters.filter((f) => f.type === 'character')
+  if (npcs.length > 0 && npcs.every((f) => f.dead)) return 'victory'
+  if (pcs.length > 0 && pcs.every((f) => f.dead)) return 'defeat'
+  return null
+}
+
+// Rang « 1re », « 2e »… pour annoncer une position sans aucun chiffre de jet.
+export function rankLabel(rank) {
+  return rank === 1 ? '1re' : `${rank}e`
+}
+
+export const COMBAT_END_TITLES = {
+  victory: 'Victoire, tous les ennemis sont morts',
+  defeat: 'Défaite, tous les personnages joueurs sont tombés',
+  abandoned: 'Combat abandonné par le Maître de Jeu',
 }

@@ -48,6 +48,7 @@ beforeEach(async () => {
   connected.clear()
   db.resetTable()
   db.setAttack(null)
+  db.setCombat(null)
   await seed.seedIfEmpty()
 })
 
@@ -142,11 +143,21 @@ describe('test de compétence avec des fictifs', () => {
   })
 })
 
+// Les attaques se jouent dans un combat (ticket 107) : on pose directement un
+// combat en tours où `attacker` est le combattant actif.
+function forceTurn(attacker, defender) {
+  const fighter = (type, e) => ({ key: `${type}:${e.id}`, type, id: e.id, name: e.name, agility: 30, auto: true, initiative: { die: 5, bonus: 3, total: 8 }, dead: false })
+  const a = fighter(attacker.type, attacker.entity)
+  const d = fighter(defender.type, defender.entity)
+  db.setCombat({ id: 1, phase: 'fighting', round: 1, fighters: [a, d], order: [a.key, d.key], activeIndex: 0, journal: [], result: null })
+}
+
 describe("séquence d'attaque avec des fictifs", () => {
   it("un PNJ qui touche un fictif : l'esquive part seule et la séquence se termine", async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0) // d100 = 1 : touche toujours, esquive réussie
     const npc = db.addNpc({ name: 'Culiste', characteristics: { Dex: 50, Agi: 30 }, weapons: [{ name: 'Lame', mode: { melee: true }, damage: 10 }] })
     const vex = byName('Vex')
+    forceTurn({ type: 'npc', entity: npc }, { type: 'character', entity: vex })
     const { status, data } = await call('POST', '/table/attack', {
       attackerType: 'npc',
       attackerId: npc.id,
@@ -166,6 +177,7 @@ describe("séquence d'attaque avec des fictifs", () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.99) // d100 = 100 : raté
     const npc = db.addNpc({ name: 'Culiste', characteristics: { Dex: 30, Agi: 30 }, weapons: [] })
     const kael = byName('Kael')
+    forceTurn({ type: 'character', entity: kael }, { type: 'npc', entity: npc })
     const { status, data } = await call('POST', '/table/attack', {
       attackerType: 'character',
       attackerId: kael.id,
@@ -181,6 +193,7 @@ describe("séquence d'attaque avec des fictifs", () => {
 
   it('une attaque contre un vrai joueur non connecté reste refusée', async () => {
     const npc = db.addNpc({ name: 'Culiste', characteristics: { Dex: 30 }, weapons: [{ name: 'Lame', mode: { melee: true }, damage: 10 }] })
+    forceTurn({ type: 'npc', entity: npc }, { type: 'character', entity: byName('Djoko') })
     const { status } = await call('POST', '/table/attack', {
       attackerType: 'npc',
       attackerId: npc.id,

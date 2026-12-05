@@ -201,3 +201,14 @@ describe('personnages fictifs (ticket 94)', () => {
     expect(db.getTableState().code).toBe(code)
   })
 })
+
+describe('combat en tours (ticket 107)', () => {
+  it('persiste l’état du combat et le vide à la réinitialisation de la table', () => {
+    expect(db.getTableState().combat).toBeNull()
+    const combat = { id: 7, phase: 'fighting', round: 2, fighters: [], order: [], activeIndex: 0, journal: [], result: null }
+    db.setCombat(combat)
+    expect(db.getTableState().combat).toEqual(combat)
+    db.resetTable()
+    expect(db.getTableState().combat).toBeNull()
+  })
+})

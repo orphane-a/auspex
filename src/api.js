@@ -56,6 +56,11 @@ export const api = {
   // Filet de sécurité MJ pour débloquer une séquence coincée, sans réinitialiser
   // toute la table (V3 §5 v2).
   cancelAttack: () => request('/table/attack/cancel', { method: 'POST' }),
+  // Combat en tours (ticket 107).
+  startCombat: (characterIds, npcIds) => request('/table/combat', { method: 'POST', body: JSON.stringify({ characterIds, npcIds }) }),
+  rollInitiative: (characterId) => request('/table/combat/initiative', { method: 'POST', body: JSON.stringify({ characterId }) }),
+  skipCombatTurn: () => request('/table/combat/skip', { method: 'POST' }),
+  abandonCombat: () => request('/table/combat/abandon', { method: 'POST' }),
 }
 
 let socket = null

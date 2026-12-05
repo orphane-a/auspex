@@ -14,6 +14,7 @@ import {
   attackRollDegreeLabel,
 } from './gameLogic'
 import { testThreshold, rollSummary, armorCells } from './explain'
+import { useCombat } from './useCombat'
 
 const MY_CHARACTER_KEY = 'auspex.myCharacterId'
 
@@ -38,18 +39,10 @@ export function useTableState() {
   const [attackAttackerNotice, setAttackAttackerNotice] = useState(null)
   const seenAttackerNoticeIdRef = useRef(undefined)
 
-  const [showAttack, setShowAttack] = useState(false)
-  const [attackerType, setAttackerType] = useState(null)
-  const [attackerId, setAttackerId] = useState(null)
-  const [defenderType, setDefenderType] = useState(null)
-  const [defenderId, setDefenderId] = useState(null)
-  const [attackWeaponName, setAttackWeaponName] = useState(null)
-  const [attackFireMode, setAttackFireMode] = useState(null)
   const [attackDismissed, setAttackDismissed] = useState(false)
   const [dodging, setDodging] = useState(false)
   const [npcDodging, setNpcDodging] = useState(false)
   const [rollingAttack, setRollingAttack] = useState(false)
-  const [attackError, setAttackError] = useState('')
   const [launchError, setLaunchError] = useState('')
   const [rollError, setRollError] = useState('')
   // Rappel compact du dernier test dans la vue MJ (ticket 99, souhaitable 4) : gardé
@@ -79,7 +72,12 @@ export function useTableState() {
 
   const request = snapshot?.request ?? null
   const rolls = snapshot?.rolls ?? {}
-  const attack = snapshot?.attack ?? null
+  // Une attaque de combat (ticket 107) se joue dans la fenêtre de combat : les
+  // écrans d'attaque isolée ci-dessous ne suivent que les attaques hors combat
+  // (scénario guidé de la démo).
+  const rawAttack = snapshot?.attack ?? null
+  const attack = rawAttack && !rawAttack.combatId ? rawAttack : null
+  const cw = useCombat({ snapshot, myCharacterId })
   const characters = snapshot?.characters ?? []
   const npcs = snapshot?.npcs ?? []
   const availableSkills = snapshot?.availableSkills ?? []
@@ -184,81 +182,12 @@ export function useTableState() {
     await api.updateNpcDodgeBonus(npcId, value)
   }
 
-  // First available mode for a weapon, in mêlée / coup-par-coup / semi / auto
-  // priority — an initial default only, never remembered between attacks (V2 §11).
-  function defaultFireMode(weapon) {
-    if (!weapon) return null
-    if (weapon.mode.melee) return 'melee'
-    if (weapon.mode.single) return 'single'
-    if (weapon.mode.semiCapacity != null) return 'semi'
-    if (weapon.mode.autoCapacity != null) return 'auto'
-    return null
-  }
 
   function entityOfType(type, id) {
     if (id == null) return null
     return type === 'npc' ? npcs.find((n) => n.id === id) : characters.find((c) => c.id === id)
   }
 
-  // Séquence d'attaque (V3 §5/§6) : le MJ choisit librement l'attaquant et la cible
-  // parmi les PNJ et les personnages, dans n'importe quelle combinaison — le bouton
-  // n'est plus rattaché à une ligne personnage, donc plus de préremplissage à partir
-  // d'un characterId.
-  function openAttack() {
-    const firstNpc = npcs[0] || null
-    const firstCharacter = characters[0] || null
-    const attackerEntity = firstNpc || firstCharacter
-    const attackerEntityType = firstNpc ? 'npc' : firstCharacter ? 'character' : null
-    setAttackerType(attackerEntityType)
-    setAttackerId(attackerEntity?.id ?? null)
-
-    // Repli par défaut : un joueur connecté différent de l'attaquant si possible,
-    // sinon un PNJ différent de l'attaquant — juste un point de départ pratique,
-    // le MJ reste libre de tout changer dans la modale.
-    const connectedOther = characters.find((c) => c.connected && !(attackerEntityType === 'character' && c.id === attackerEntity?.id))
-    const npcOther = npcs.find((n) => !(attackerEntityType === 'npc' && n.id === attackerEntity?.id))
-    const defenderEntity = connectedOther || npcOther || null
-    const defenderEntityType = connectedOther ? 'character' : npcOther ? 'npc' : null
-    setDefenderType(defenderEntityType)
-    setDefenderId(defenderEntity?.id ?? null)
-
-    const firstWeapon = attackerEntity?.weapons[0] || null
-    setAttackWeaponName(firstWeapon?.name ?? null)
-    setAttackFireMode(defaultFireMode(firstWeapon))
-    setAttackError('')
-    setShowAttack(true)
-  }
-  function closeAttack() {
-    setShowAttack(false)
-  }
-  function selectAttacker(type, id) {
-    setAttackerType(type)
-    setAttackerId(id)
-    const entity = entityOfType(type, id)
-    const firstWeapon = entity?.weapons[0] || null
-    setAttackWeaponName(firstWeapon?.name ?? null)
-    setAttackFireMode(defaultFireMode(firstWeapon))
-  }
-  function selectDefender(type, id) {
-    setDefenderType(type)
-    setDefenderId(id)
-  }
-  function selectAttackWeapon(weaponName) {
-    setAttackWeaponName(weaponName)
-    const entity = entityOfType(attackerType, attackerId)
-    const weapon = entity?.weapons.find((w) => w.name === weaponName) || null
-    setAttackFireMode(defaultFireMode(weapon))
-  }
-  async function launchAttack() {
-    if (attackerType == null || attackerId == null || defenderType == null || defenderId == null || !attackWeaponName || !attackFireMode) return
-    setAttackError('')
-    try {
-      await api.launchAttack({ attackerType, attackerId, defenderType, defenderId, weaponName: attackWeaponName, fireMode: attackFireMode })
-      setShowAttack(false)
-    } catch (err) {
-      setAttackError(err.message)
-    }
-  }
   function dismissAttack() {
     setAttackDismissed(true)
   }
@@ -579,92 +508,12 @@ export function useTableState() {
   const fictionalCharacters = characters.filter((c) => c.fictional)
   const connectedFictionalCount = connectedCharacters.filter((c) => c.fictional).length
 
-  // Modale d'attaque (V3 §3/§6) : listes complètes PNJ + Joueurs, pour l'attaquant
-  // comme pour la cible — un attaquant peut être un joueur non connecté (§6) ; côté
-  // cible, le serveur bloque lui-même un Joueur non connecté (message affiché via
-  // attackError), donc pas de filtre ici non plus.
-  function buildSideOptions(type, currentType, currentId, onSelect) {
-    const items = type === 'npc' ? npcs : characters
-    return items.map((item) => ({
-      id: item.id,
-      name: item.name,
-      avatar: item.avatar,
-      connected: type === 'character' ? item.connected : true,
-      fictional: type === 'character' && !!item.fictional,
-      isActive: currentType === type && currentId === item.id,
-      dodgeScore: dodgeThresholdFor(item, type),
-      dexterity: item.characteristics?.Dex || 0,
-      pvCurrent: item.pv.current,
-      pvMax: item.pv.max,
-      select: () => onSelect(type, item.id),
-    }))
-  }
-  const attackerNpcOptions = buildSideOptions('npc', attackerType, attackerId, selectAttacker)
-  const attackerCharacterOptions = buildSideOptions('character', attackerType, attackerId, selectAttacker)
-  const defenderNpcOptions = buildSideOptions('npc', defenderType, defenderId, selectDefender)
-  const defenderCharacterOptions = buildSideOptions('character', defenderType, defenderId, selectDefender)
-  // Résumé des modes disponibles pour une arme (V4 : ligne d'arme d'Auspex Ecrans.dc.html
-  // écran E), même libellés que fireModeOptions ci-dessous pour ne pas diverger.
-  function weaponModesText(w) {
-    return [
-      w.mode.melee && FIRE_MODE_LABELS.melee,
-      w.mode.single && FIRE_MODE_LABELS.single,
-      w.mode.semiCapacity != null && FIRE_MODE_LABELS.semi,
-      w.mode.autoCapacity != null && FIRE_MODE_LABELS.auto,
-    ]
-      .filter(Boolean)
-      .join(' · ')
-  }
-
-  const attackerEntity = entityOfType(attackerType, attackerId)
-  // Duel preview (écran E) : reflète la sélection en cours dans la modale, distinct
-  // de attackAttackerEntity/attackDefenderEntity ci-dessus qui suivent l'attaque déjà lancée.
-  const attackModalDefenderEntity = entityOfType(defenderType, defenderId)
-  const attackModalAttackerThreshold = attackerEntity?.characteristics?.Dex || 0
-  const attackModalDefenderThreshold = dodgeThresholdFor(attackModalDefenderEntity, defenderType)
-  const weaponOptions = (attackerEntity?.weapons || []).map((w) => ({
-    name: w.name,
-    damage: w.damage,
-    modesText: weaponModesText(w),
-    // Même liste en toutes lettres pour la phrase sous le nom de l'arme.
-    modesSentence: weaponModesText(w).split(' · ').join(', ').toLowerCase(),
-    isActive: w.name === attackWeaponName,
-    select: () => selectAttackWeapon(w.name),
-  }))
-  const attackWeapon = attackerEntity?.weapons.find((w) => w.name === attackWeaponName) || null
-  const fireModeOptions = [
-    { key: 'melee', label: FIRE_MODE_LABELS.melee, available: !!attackWeapon?.mode.melee },
-    { key: 'single', label: FIRE_MODE_LABELS.single, available: !!attackWeapon?.mode.single },
-    { key: 'semi', label: FIRE_MODE_LABELS.semi, available: attackWeapon?.mode.semiCapacity != null },
-    { key: 'auto', label: FIRE_MODE_LABELS.auto, available: attackWeapon?.mode.autoCapacity != null },
-  ]
-    .filter((m) => m.available)
-    .map((m) => ({ key: m.key, label: m.label, isActive: m.key === attackFireMode, select: () => setAttackFireMode(m.key) }))
-  const attackModalFireModeLabel = attackFireMode ? FIRE_MODE_LABELS[attackFireMode] : ''
-  const defenderCharacterDisconnected = defenderType === 'character' && defenderId != null && !characters.find((c) => c.id === defenderId)?.connected
-  // Un personnage attaquant doit désormais rester connecté (V3 §5 v2) : lui seul
-  // peut cliquer son propre jet, contrairement au PNJ dont le jet reste automatique.
-  const attackerCharacterDisconnected = attackerType === 'character' && attackerId != null && !characters.find((c) => c.id === attackerId)?.connected
-  // Un combattant contre lui-même n'a pas de sens (aucune règle ne le résout) —
-  // bloqué au même endroit que les autres cas invalides plutôt que côté serveur
-  // uniquement, pour ne pas laisser le bouton "Lancer l'attaque" cliquable.
-  const attackerIsDefender = attackerType != null && attackerId != null && attackerType === defenderType && attackerId === defenderId
-  const attackLaunchDisabled =
-    attackerId == null ||
-    defenderId == null ||
-    weaponOptions.length === 0 ||
-    fireModeOptions.length === 0 ||
-    defenderCharacterDisconnected ||
-    attackerCharacterDisconnected ||
-    attackerIsDefender
-
   const attackAttackerFictional = !!attack && attack.attacker.type === 'character' && !!attackAttackerEntity?.fictional
   const attackDefenderFictional = !!attack && attack.defender.type === 'character' && !!attackDefenderEntity?.fictional
-  const attackModalAttackerFictional = attackerType === 'character' && !!attackerEntity?.fictional
-  const attackModalDefenderFictional = defenderType === 'character' && !!attackModalDefenderEntity?.fictional
 
   return {
     loading: !snapshot,
+    cw,
     code,
     tableCode: code,
     // Ambiance de la table (ticket 100), appliquée au document par App.jsx.
@@ -680,8 +529,6 @@ export function useTableState() {
     addFictional,
     attackAttackerFictional,
     attackDefenderFictional,
-    attackModalAttackerFictional,
-    attackModalDefenderFictional,
     availableSkills,
     myCharacter,
     me: myCharacter ? { name: myCharacter.name, cls: myCharacter.cls, avatar: myCharacter.avatar } : null,
@@ -783,27 +630,6 @@ export function useTableState() {
     uploadNpc,
     deleteNpc,
     updateNpcDodgeBonus,
-    showAttack,
-    openAttack,
-    closeAttack,
-    attackerNpcOptions,
-    attackerCharacterOptions,
-    defenderNpcOptions,
-    defenderCharacterOptions,
-    weaponOptions,
-    fireModeOptions,
-    attackModalAttackerEntity: attackerEntity,
-    attackModalDefenderEntity,
-    attackModalAttackerThreshold,
-    attackModalDefenderThreshold,
-    attackError,
-    attackModalWeaponName: attackWeaponName,
-    attackModalFireModeLabel,
-    attackLaunchDisabled,
-    defenderCharacterDisconnected,
-    attackerCharacterDisconnected,
-    attackerIsDefender,
-    launchAttack,
     attack,
     attackAttackerEntity,
     attackDefenderEntity,
