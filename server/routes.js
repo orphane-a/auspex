@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import multer from 'multer'
 import { parseCharacterSheet, parseNpcSheet } from './xlsxParser.js'
-import { resolveRoll, degreesFromRoll } from './game.js'
+import { resolveRoll, degreesFromRoll, hasSkill } from './game.js'
 import { activeScenario, addFictionalCharacters, ambianceDuScenario, fictionalEnabled, resetScenarioTable, seedIfEmpty } from './seed.js'
 import { characteristicForSkillName, setLastDamage } from './state.js'
 import { HIT_LOCATIONS, applyDamage, effectiveSkillScore, npcDodgeScore, resolveWeaponDamage, rollD100 } from '../src/gameLogic.js'
@@ -100,6 +100,10 @@ export function createRoutes({ presence, buildSnapshot, autoRollDelayMs }) {
     const { skill, malus, concernedCharacterIds } = req.body
     if (!skill || !Array.isArray(concernedCharacterIds) || concernedCharacterIds.length === 0) {
       return res.status(400).json({ error: 'Compétence et joueurs concernés requis.' })
+    }
+    // Ticket 111 : un ordre ne vise jamais un personnage sans la compétence.
+    if (concernedCharacterIds.some((id) => !hasSkill(db.getCharacter(Number(id)), skill))) {
+      return res.status(400).json({ error: "Un des joueurs choisis n'a pas cette compétence." })
     }
     const request = { id: Date.now(), skill, malus: malus || null, concernedCharacterIds }
     db.setRequest(request)

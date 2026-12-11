@@ -29,3 +29,9 @@ export function resolveRoll(score, malus) {
   const { status, degrees } = degreesFromRoll(roll, target)
   return { roll, target, status, degrees }
 }
+
+// Ticket 111, miroir de hasSkill (src/gameLogic.js) : la route d'ordre de test
+// refuse tout personnage visé qui n'a pas la compétence dans sa grille.
+export function hasSkill(character, skillName) {
+  return !!character && Array.isArray(character.skills) && character.skills.some((s) => s.name === skillName)
+}
