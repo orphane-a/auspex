@@ -161,3 +161,29 @@ export function launchSummary({ skill, malus, count, fictionalCount }) {
   const who = `${count} joueur${count > 1 ? 's' : ''}${fictionalCount ? ` dont ${fictionalCount} fictif${fictionalCount > 1 ? 's' : ''}` : ''}`
   return `${Test}${m ? `, malus de ${m}` : ', sans malus'}, pour ${who}.`
 }
+
+// « Kael », « Kael et Tessa », « Kael, Tessa et Lyra ».
+export function namesList(names) {
+  if (names.length <= 1) return names[0] || ''
+  return `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}`
+}
+
+// Texte d'aide du mode « Toute l'équipe » (ticket 111) : l'ordre ne vise que les
+// personnages en jeu qui possèdent la compétence.
+export function whoAllHint({ ableCount, unableNames, connectedCount, fictionalCount }) {
+  if (connectedCount === 0) return 'Aucun joueur présent.'
+  if (unableNames.length === 0) {
+    const fictifs = fictionalCount > 0 ? `, dont ${fictionalCount} fictif${fictionalCount > 1 ? 's' : ''}` : ''
+    return `Concerne toute l'équipe présente (${connectedCount} joueur${connectedCount > 1 ? 's' : ''}${fictifs}).`
+  }
+  const who = `${ableCount} joueur${ableCount > 1 ? 's' : ''} présent${ableCount > 1 ? 's' : ''} sur ${connectedCount}`
+  const lack = unableNames.length > 1 ? "n'ont pas cette compétence" : "n'a pas cette compétence"
+  return `Concerne ${who}. ${namesList(unableNames)} ${lack}.`
+}
+
+// Phrase affichée quand un changement de compétence décoche des personnages.
+export function uncheckedNotice(names) {
+  if (names.length === 0) return ''
+  if (names.length === 1) return `${names[0]} a été décoché : il n'a pas cette compétence.`
+  return `${namesList(names)} ont été décochés : ils n'ont pas cette compétence.`
+}
