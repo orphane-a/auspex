@@ -160,3 +160,33 @@ describe('launchSummary', () => {
     expect(testOf('Fouille')).toBe('test de Fouille')
   })
 })
+
+describe('textes de la modale, ticket 111', () => {
+  it("aide toute l'équipe quand certains n'ont pas la compétence", async () => {
+    const { whoAllHint } = await import('./explain.js')
+    expect(whoAllHint({ ableCount: 3, unableNames: ['Kael'], connectedCount: 4, fictionalCount: 1 })).toBe(
+      "Concerne 3 joueurs présents sur 4. Kael n'a pas cette compétence.",
+    )
+    expect(whoAllHint({ ableCount: 2, unableNames: ['Kael', 'Tessa'], connectedCount: 4, fictionalCount: 1 })).toBe(
+      "Concerne 2 joueurs présents sur 4. Kael et Tessa n'ont pas cette compétence.",
+    )
+    expect(whoAllHint({ ableCount: 1, unableNames: ['Kael'], connectedCount: 2, fictionalCount: 0 })).toBe(
+      "Concerne 1 joueur présent sur 2. Kael n'a pas cette compétence.",
+    )
+  })
+  it('garde le texte habituel si tout le monde a la compétence, et gère la table vide', async () => {
+    const { whoAllHint } = await import('./explain.js')
+    expect(whoAllHint({ ableCount: 4, unableNames: [], connectedCount: 4, fictionalCount: 1 })).toBe("Concerne toute l'équipe présente (4 joueurs, dont 1 fictif).")
+    expect(whoAllHint({ ableCount: 0, unableNames: [], connectedCount: 0, fictionalCount: 0 })).toBe('Aucun joueur présent.')
+  })
+  it('phrase de décochage automatique', async () => {
+    const { uncheckedNotice } = await import('./explain.js')
+    expect(uncheckedNotice(['Kael'])).toBe("Kael a été décoché : il n'a pas cette compétence.")
+    expect(uncheckedNotice(['Kael', 'Lyra', 'Tessa'])).toBe("Kael, Lyra et Tessa ont été décochés : ils n'ont pas cette compétence.")
+    expect(uncheckedNotice([])).toBe('')
+  })
+  it('récapitulatif sans cible', async () => {
+    const { launchSummary } = await import('./explain.js')
+    expect(launchSummary({ skill: 'Fouille', malus: null, count: 0, fictionalCount: 0 })).toBe('Test de Fouille : aucun joueur choisi.')
+  })
+})

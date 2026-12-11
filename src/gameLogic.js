@@ -298,3 +298,44 @@ export const COMBAT_END_TITLES = {
   defeat: 'Défaite, tous les personnages joueurs sont tombés',
   abandoned: 'Combat abandonné par le Maître de Jeu',
 }
+
+// Ticket 111 : un personnage « possède » une compétence quand elle figure dans sa
+// grille, quel que soit son score. Miroir côté serveur dans server/game.js.
+export function hasSkill(character, skillName) {
+  return !!character && Array.isArray(character.skills) && character.skills.some((s) => s.name === skillName)
+}
+
+// Compétences proposées au MJ dans « Ordonner un test » : l'union des grilles des
+// personnages en jeu (connectés, fictifs compris). Un déconnecté n'ajoute rien.
+// `owners` compte les personnages en jeu qui possèdent la compétence (« 2 sur 4 »).
+export function teamSkills(characters) {
+  const inPlay = (characters || []).filter((c) => c.connected)
+  const byName = new Map()
+  for (const c of inPlay) {
+    const seen = new Set()
+    for (const s of c.skills || []) {
+      if (seen.has(s.name)) continue
+      seen.add(s.name)
+      const entry = byName.get(s.name)
+      if (entry) entry.owners += 1
+      else byName.set(s.name, { name: s.name, characteristic: s.characteristic, owners: 1 })
+    }
+  }
+  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+}
+
+// Première compétence de la liste telle qu'affichée (groupée par caractéristique),
+// pour que la présélection corresponde à la première puce visible.
+export function firstTeamSkill(skills) {
+  return groupSkillsByCharacteristic(skills)[0]?.items[0]?.name || ''
+}
+
+// Personnages en jeu répartis entre ceux qui peuvent recevoir l'ordre et ceux qui
+// sont grisés faute de posséder la compétence.
+export function splitBySkill(characters, skillName) {
+  const inPlay = (characters || []).filter((c) => c.connected)
+  return {
+    able: inPlay.filter((c) => hasSkill(c, skillName)),
+    unable: inPlay.filter((c) => !hasSkill(c, skillName)),
+  }
+}

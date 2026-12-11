@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { resolveRoll, degreesFromRoll } from './game.js'
+import { resolveRoll, degreesFromRoll, hasSkill } from './game.js'
 
 // rollD100() is `1 + Math.floor(Math.random() * 100)`: to force a given roll R,
 // Math.random() must land in [ (R-1)/100, R/100 ). Using the midpoint of that
@@ -56,5 +56,15 @@ describe('degreesFromRoll', () => {
 
   it('treats an exact match as a 1-degree success', () => {
     expect(degreesFromRoll(50, 50)).toEqual({ status: 'success', degrees: 1 })
+  })
+})
+
+describe('hasSkill (ticket 111)', () => {
+  it('vrai si la compétence est dans la grille, même à score nul', () => {
+    expect(hasSkill({ skills: [{ name: 'Fouille', score: 0 }] }, 'Fouille')).toBe(true)
+  })
+  it('faux sinon, ou sans personnage', () => {
+    expect(hasSkill({ skills: [{ name: 'Perception', score: 30 }] }, 'Fouille')).toBe(false)
+    expect(hasSkill(null, 'Fouille')).toBe(false)
   })
 })

@@ -3387,8 +3387,57 @@ input {
 .modal-body .char-group {
   margin-bottom: 4px;
 }
-.modal-body .skill-tab-row {
-  margin-bottom: 6px;
+/* Ticket 111 : compteur « 2 sur 4 » dans chaque puce de compétence. */
+.modal-body .chipb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.cnt {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+  border-left: 1px solid var(--border);
+  padding-left: 8px;
+}
+.chipb.on .cnt {
+  color: var(--accent-ink);
+  border-color: currentColor;
+}
+/* Personnage grisé : pointillés, fond --bg, texte --text-2, sans opacité pour garder
+   le contraste vérifié dans chaque ambiance. */
+.selectable-row.off {
+  cursor: not-allowed;
+  border-style: dashed;
+  border-color: var(--border);
+  background: var(--bg);
+  flex-wrap: wrap;
+}
+.selectable-row.off:hover {
+  border-color: var(--border);
+}
+.checkbox.off {
+  border: none;
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.selectable-row .why {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--text-2);
+  font-style: italic;
+}
+.live-note {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--text-2);
+  background: var(--bg);
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  padding: 8px 12px;
 }
 .modal-body .selectable-list {
   margin: 4px 0 0;
