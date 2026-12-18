@@ -162,6 +162,13 @@ export function launchSummary({ skill, malus, count, fictionalCount }) {
   return `${Test}${m ? `, malus de ${m}` : ', sans malus'}, pour ${who}.`
 }
 
+// Compteur du panneau des résultats du MJ (ticket 119) : « jet reçu » au singulier
+// quand un seul jet est attendu, « jets reçus » à partir de deux.
+export function receivedRollsText(received, total) {
+  const word = total > 1 ? 'jets reçus' : 'jet reçu'
+  return `${received} / ${total} ${word}`
+}
+
 // « Kael », « Kael et Tessa », « Kael, Tessa et Lyra ».
 export function namesList(names) {
   if (names.length <= 1) return names[0] || ''
