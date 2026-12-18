@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  lastTestFrom,
   lastTestText,
   malusValue,
   malusDisplay,
@@ -187,5 +188,29 @@ describe('lastTestText (ticket 115)', () => {
     const r = lastTestText({ ...t, successes: 2, received: 2 }, { inProgress: true })
     expect(r.title).toBe('Dernier test')
     expect(r.text).toBe('Test de Fouille : 2 réussites sur 2')
+  })
+})
+
+describe('lastTestFrom (ticket 115)', () => {
+  const request = { id: 9, skill: 'Vigilance' }
+  const djoko = { id: 1 }
+  const vex = { id: 2 }
+
+  it('décrit le test en cours même avant le premier jet', () => {
+    expect(lastTestFrom(request, [djoko, vex], {})).toEqual({ id: 9, skill: 'Vigilance', successes: 0, received: 0, total: 2 })
+  })
+
+  it('ne compte plus le jet d’un fictif retiré pendant le test', () => {
+    const rolls = { 2: { status: 'success' } }
+    expect(lastTestFrom(request, [djoko], rolls)).toEqual({ id: 9, skill: 'Vigilance', successes: 0, received: 0, total: 1 })
+  })
+
+  it('compte les réussites parmi les jets reçus', () => {
+    const rolls = { 1: { status: 'success' }, 2: { status: 'failure' } }
+    expect(lastTestFrom(request, [djoko, vex], rolls)).toMatchObject({ successes: 1, received: 2, total: 2 })
+  })
+
+  it('ne renvoie rien sans test en cours', () => {
+    expect(lastTestFrom(null, [djoko], {})).toBeNull()
   })
 })

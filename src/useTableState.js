@@ -13,7 +13,7 @@ import {
   attackOutcomeLabel,
   attackRollDegreeLabel,
 } from './gameLogic'
-import { testThreshold, rollSummary, armorCells } from './explain'
+import { testThreshold, rollSummary, armorCells, lastTestFrom } from './explain'
 import { useCombat } from './useCombat'
 
 const MY_CHARACTER_KEY = 'auspex.myCharacterId'
@@ -350,16 +350,8 @@ export function useTableState() {
   const myThreshold = myCharacter ? thresholdFor(myCharacter) : null
 
   useEffect(() => {
-    if (!request) return
-    const done = concernedCharacters.filter((c) => rolls[c.id])
-    if (done.length === 0) return
-    setLastTest({
-      id: request.id,
-      skill: request.skill,
-      successes: done.filter((c) => rolls[c.id].status === 'success').length,
-      received: done.length,
-      total: concernedCharacters.length,
-    })
+    const recap = lastTestFrom(request, concernedCharacters, rolls)
+    if (recap) setLastTest(recap)
   }, [request, rolls])
   const teammates = concernedCharacters
     .filter((c) => c.id !== myCharacterId)

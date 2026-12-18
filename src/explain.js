@@ -151,6 +151,20 @@ export function testOf(skill) {
   return /^[AEIOUYÉÈH]/i.test(skill) ? `test d’${skill}` : `test de ${skill}`
 }
 
+// Bilan du test en cours pour l'encart du MJ (ticket 115) : recalculé à chaque changement,
+// y compris avant le premier jet et quand des fictifs sont retirés pendant le test.
+export function lastTestFrom(request, concernedCharacters, rolls) {
+  if (!request) return null
+  const done = concernedCharacters.filter((c) => rolls[c.id])
+  return {
+    id: request.id,
+    skill: request.skill,
+    successes: done.filter((c) => rolls[c.id].status === 'success').length,
+    received: done.length,
+    total: concernedCharacters.length,
+  }
+}
+
 // Encart « Dernier test » du MJ (ticket 115) : tant que le test est en cours et que des
 // joueurs n'ont pas lancé, on dit qu'on les attend au lieu d'afficher un bilan « sans jet ».
 export function lastTestText(t, { inProgress = false } = {}) {
