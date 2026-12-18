@@ -99,6 +99,7 @@ describe('GET /api/table', () => {
 
 describe('test de compétence avec des fictifs', () => {
   it('lance automatiquement les jets des fictifs, Djoko reste en attente', async () => {
+    connected.add(byName('Djoko').id)
     const ids = [byName('Vex').id, byName('Soeur Ilia').id, byName('Djoko').id]
     const { status, data } = await call('POST', '/table/request', { skill: 'Esquive', malus: null, concernedCharacterIds: ids })
     expect(status).toBe(200)
@@ -128,6 +129,7 @@ describe('test de compétence avec des fictifs', () => {
 
   it("le retrait des fictifs pendant un test laisse le test continuer pour Djoko", async () => {
     const djoko = byName('Djoko')
+    connected.add(djoko.id)
     const ids = [byName('Vex').id, djoko.id]
     await call('POST', '/table/request', { skill: 'Esquive', malus: null, concernedCharacterIds: ids })
     await waitFor(() => Object.keys(db.getTableState().rolls).length === 1)
@@ -140,6 +142,47 @@ describe('test de compétence avec des fictifs', () => {
 
     const roll = await call('POST', '/table/roll', { characterId: djoko.id })
     expect(roll.status).toBe(200)
+  })
+})
+
+describe('POST /api/table/request : seuls les personnages en jeu (ticket 113)', () => {
+  it('refuse en 400 un test visant un joueur réel déconnecté, sans créer de test', async () => {
+    const djoko = byName('Djoko')
+    const { status, data } = await call('POST', '/table/request', { skill: 'Pilotage (titan)', malus: null, concernedCharacterIds: [djoko.id] })
+    expect(status).toBe(400)
+    expect(data.error).toMatch(/Djoko/)
+    expect(db.getTableState().request).toBeNull()
+  })
+
+  it('refuse tout le test si un seul visé est déconnecté, même avec des fictifs', async () => {
+    const ids = [byName('Vex').id, byName('Djoko').id]
+    const { status } = await call('POST', '/table/request', { skill: 'Esquive', malus: null, concernedCharacterIds: ids })
+    expect(status).toBe(400)
+    expect(db.getTableState().request).toBeNull()
+  })
+
+  it('refuse en 404 un personnage inconnu', async () => {
+    const { status } = await call('POST', '/table/request', { skill: 'Esquive', malus: null, concernedCharacterIds: [99999] })
+    expect(status).toBe(404)
+    expect(db.getTableState().request).toBeNull()
+  })
+
+  it('accepte un joueur réel connecté', async () => {
+    const djoko = byName('Djoko')
+    connected.add(djoko.id)
+    const { status, data } = await call('POST', '/table/request', { skill: 'Pilotage (titan)', malus: null, concernedCharacterIds: [djoko.id] })
+    expect(status).toBe(200)
+    expect(data.request.concernedCharacterIds).toEqual([djoko.id])
+  })
+
+  it('un test déjà en cours reste intact après un refus', async () => {
+    const djoko = byName('Djoko')
+    const vex = byName('Vex')
+    await call('POST', '/table/request', { skill: 'Esquive', malus: null, concernedCharacterIds: [vex.id] })
+    const before = db.getTableState().request
+    const { status } = await call('POST', '/table/request', { skill: 'Esquive', malus: null, concernedCharacterIds: [djoko.id] })
+    expect(status).toBe(400)
+    expect(db.getTableState().request).toEqual(before)
   })
 })
 

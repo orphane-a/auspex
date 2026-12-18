@@ -284,8 +284,11 @@ export function useTableState() {
       await api.createRequest({ skill: selectedSkill, malus, concernedCharacterIds: concerned })
       setShowLaunch(false)
       setRolling(false)
-    } catch {
-      setLaunchError('L’ordre n’a pas pu être transmis. Vérifiez votre connexion puis réessayez.')
+    } catch (err) {
+      // Ticket 113 : un refus du serveur (joueur parti entre-temps) donne son motif.
+      setLaunchError(err?.status === 400 || err?.status === 404
+        ? err.message
+        : 'L’ordre n’a pas pu être transmis. Vérifiez votre connexion puis réessayez.')
     }
   }
 
