@@ -101,6 +101,16 @@ export function createRoutes({ presence, buildSnapshot, autoRollDelayMs }) {
     if (!skill || !Array.isArray(concernedCharacterIds) || concernedCharacterIds.length === 0) {
       return res.status(400).json({ error: 'Compétence et joueurs concernés requis.' })
     }
+    // Ticket 113 : seuls les personnages en jeu peuvent être visés. Un fictif est
+    // toujours présent ; un joueur réel doit être connecté, sinon il ne pourrait
+    // jamais lancer. Vérifié avant toute écriture : un test en cours reste intact.
+    for (const id of new Set(concernedCharacterIds.map(Number))) {
+      const c = db.getCharacter(id)
+      if (!c) return res.status(404).json({ error: 'Personnage introuvable.' })
+      if (!c.fictional && !presence.isConnected(c.id)) {
+        return res.status(400).json({ error: `${c.name} n'est pas connecté : il ne peut pas être visé par un test.` })
+      }
+    }
     const request = { id: Date.now(), skill, malus: malus || null, concernedCharacterIds }
     db.setRequest(request)
     db.setRolls({})
