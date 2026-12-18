@@ -96,12 +96,29 @@ export function createRoutes({ presence, buildSnapshot, autoRollDelayMs }) {
     if (changed) presence.broadcast()
   }
 
+  // Nombre entier positif, ou texte qui en contient un ; null sinon.
+  function toCharacterId(value) {
+    if (typeof value !== 'number' && typeof value !== 'string') return null
+    if (typeof value === 'string' && !/^\s*\d+\s*$/.test(value)) return null
+    const id = Number(value)
+    return Number.isSafeInteger(id) && id > 0 ? id : null
+  }
+
   router.post('/table/request', (req, res) => {
     const { skill, malus, concernedCharacterIds } = req.body
     if (!skill || !Array.isArray(concernedCharacterIds) || concernedCharacterIds.length === 0) {
       return res.status(400).json({ error: 'Compétence et joueurs concernés requis.' })
     }
-    const request = { id: Date.now(), skill, malus: malus || null, concernedCharacterIds }
+    // Identifiants normalisés en nombres entiers (ticket 114) : le jet compare avec
+    // Number(characterId), un identifiant resté en texte bloquerait le joueur.
+    const ids = concernedCharacterIds.map(toCharacterId)
+    if (ids.some((id) => id === null)) {
+      return res.status(400).json({ error: 'Identifiant de personnage invalide.' })
+    }
+    if (ids.some((id) => !db.getCharacter(id))) {
+      return res.status(400).json({ error: 'Personnage introuvable.' })
+    }
+    const request = { id: Date.now(), skill, malus: malus || null, concernedCharacterIds: [...new Set(ids)] }
     db.setRequest(request)
     db.setRolls({})
     respondWithSnapshot(res, 200)
@@ -109,14 +126,15 @@ export function createRoutes({ presence, buildSnapshot, autoRollDelayMs }) {
   })
 
   router.post('/table/roll', (req, res) => {
-    const { characterId } = req.body
+    const characterId = toCharacterId(req.body.characterId)
+    if (characterId === null) return res.status(400).json({ error: 'Identifiant de personnage invalide.' })
     const state = db.getTableState()
     if (!state.request) return res.status(409).json({ error: 'Aucun test en cours.' })
-    if (!state.request.concernedCharacterIds.includes(Number(characterId))) {
+    if (!state.request.concernedCharacterIds.map(Number).includes(characterId)) {
       return res.status(403).json({ error: "Ce personnage n'est pas concerné par ce test." })
     }
     if (state.rolls[characterId]) return res.status(409).json({ error: 'Ce personnage a déjà lancé le dé.' })
-    const character = db.getCharacter(Number(characterId))
+    const character = db.getCharacter(characterId)
     if (!character) return res.status(404).json({ error: 'Personnage introuvable.' })
     const roll = rollForCharacter(character, state.request)
     db.patchRoll(characterId, roll)

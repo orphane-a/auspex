@@ -295,3 +295,67 @@ describe('POST /table/reset, ambiance (ticket 100)', () => {
   })
 })
 
+
+// Ticket 114 : des identifiants envoyés en texte doivent être normalisés en nombres
+// à la création du test, sinon le joueur concerné ne peut plus lancer son dé.
+describe('identifiants de personnage envoyés en texte', () => {
+  it('normalise les identifiants en nombres et laisse le vrai joueur lancer', async () => {
+    const djoko = byName('Djoko')
+    const { status, data } = await call('POST', '/table/request', {
+      skill: 'Esquive',
+      malus: null,
+      concernedCharacterIds: [String(djoko.id)],
+    })
+    expect(status).toBe(200)
+    expect(data.request.concernedCharacterIds).toEqual([djoko.id])
+    expect(db.getTableState().request.concernedCharacterIds).toEqual([djoko.id])
+
+    const roll = await call('POST', '/table/roll', { characterId: djoko.id })
+    expect(roll.status).toBe(200)
+  })
+
+  it('accepte aussi un identifiant en texte au moment du jet', async () => {
+    const djoko = byName('Djoko')
+    await call('POST', '/table/request', { skill: 'Esquive', malus: null, concernedCharacterIds: [djoko.id] })
+    const roll = await call('POST', '/table/roll', { characterId: String(djoko.id) })
+    expect(roll.status).toBe(200)
+    expect(Object.keys(db.getTableState().rolls)).toEqual([String(djoko.id)])
+  })
+
+  it('refuse un identifiant qui ne représente pas un nombre entier', async () => {
+    for (const bad of [['abc'], [''], [null], ['1.5'], [{}]]) {
+      const { status, data } = await call('POST', '/table/request', { skill: 'Esquive', malus: null, concernedCharacterIds: bad })
+      expect(status).toBe(400)
+      expect(data.error).toBeTruthy()
+    }
+  })
+
+  it('range le jet sous l identifiant normalisé et refuse un second jet déguisé', async () => {
+    const djoko = byName('Djoko')
+    await call('POST', '/table/request', { skill: 'Esquive', malus: null, concernedCharacterIds: [djoko.id] })
+    const first = await call('POST', '/table/roll', { characterId: ` ${djoko.id}` })
+    expect(first.status).toBe(200)
+    expect(Object.keys(db.getTableState().rolls)).toEqual([String(djoko.id)])
+    const again = await call('POST', '/table/roll', { characterId: `${djoko.id}.0` })
+    expect(again.status).toBe(400)
+    const twice = await call('POST', '/table/roll', { characterId: String(djoko.id) })
+    expect(twice.status).toBe(409)
+    expect(Object.keys(db.getTableState().rolls)).toEqual([String(djoko.id)])
+  })
+
+  it('refuse un identifiant de personnage inconnu à la création du test', async () => {
+    const { status, data } = await call('POST', '/table/request', { skill: 'Esquive', malus: null, concernedCharacterIds: [999999] })
+    expect(status).toBe(400)
+    expect(data.error).toBeTruthy()
+  })
+
+  it('supprime les doublons créés par la normalisation', async () => {
+    const djoko = byName('Djoko')
+    const { data } = await call('POST', '/table/request', {
+      skill: 'Esquive',
+      malus: null,
+      concernedCharacterIds: [djoko.id, String(djoko.id)],
+    })
+    expect(data.request.concernedCharacterIds).toEqual([djoko.id])
+  })
+})
