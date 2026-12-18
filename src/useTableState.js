@@ -12,8 +12,12 @@ import {
   HIT_LOCATIONS,
   attackOutcomeLabel,
   attackRollDegreeLabel,
+  hasSkill,
+  teamSkills,
+  firstTeamSkill,
+  splitBySkill,
 } from './gameLogic'
-import { testThreshold, rollSummary, armorCells } from './explain'
+import { testThreshold, rollSummary, armorCells, uncheckedNotice } from './explain'
 import { useCombat } from './useCombat'
 
 const MY_CHARACTER_KEY = 'auspex.myCharacterId'
@@ -44,6 +48,9 @@ export function useTableState() {
   const [npcDodging, setNpcDodging] = useState(false)
   const [rollingAttack, setRollingAttack] = useState(false)
   const [launchError, setLaunchError] = useState('')
+  const [sendingRequest, setSendingRequest] = useState(false)
+  // Phrase « Kael a été décoché… » (ticket 111), effacée au prochain changement.
+  const [uncheckNotice, setUncheckNotice] = useState('')
   const [rollError, setRollError] = useState('')
   // Rappel compact du dernier test dans la vue MJ (ticket 99, souhaitable 4) : gardé
   // côté navigateur, puisque le snapshot oublie le test dès qu'il est clos.
@@ -81,12 +88,24 @@ export function useTableState() {
   const characters = snapshot?.characters ?? []
   const npcs = snapshot?.npcs ?? []
   const availableSkills = snapshot?.availableSkills ?? []
+  // Ticket 111 : la modale ne propose que les compétences de l'équipe en jeu.
+  const teamSkillList = teamSkills(characters)
   const code = snapshot?.code ?? ''
   const myCharacter = characters.find((c) => c.id === myCharacterId) || null
 
   useEffect(() => {
     setDismissed(false)
   }, [request?.id])
+
+  // Un départ ou une arrivée pendant que la modale est ouverte recalcule la liste
+  // (ticket 111, question 2) : si la compétence choisie disparaît, on revient à la
+  // première disponible.
+  const teamSkillKey = teamSkillList.map((sk) => sk.name).join('|')
+  useEffect(() => {
+    if (!showLaunch) return
+    if (!teamSkillList.some((sk) => sk.name === selectedSkill)) setSelectedSkill(firstTeamSkill(teamSkillList))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showLaunch, teamSkillKey, selectedSkill])
 
   // Each new attack sequence (V2 §10) gets its own dismiss flag, mirroring the
   // skill-test `dismissed` above — local-only so the MJ dismissing their card
@@ -257,35 +276,58 @@ export function useTableState() {
 
   function openLaunch() {
     setShowLaunch(true)
-    setSelectedSkill(availableSkills[0]?.name || '')
+    setSelectedSkill(firstTeamSkill(teamSkillList))
     setMalus(null)
     setWhoMode('all')
     setChosen({})
     setLaunchError('')
+    setUncheckNotice('')
+    setSendingRequest(false)
+  }
+  // Choisir une compétence décoche les personnages qui ne l'ont pas (ticket 111).
+  function selectSkill(name) {
+    setSelectedSkill(name)
+    setLaunchError('')
+    const dropped = characters.filter((c) => c.connected && chosen[c.id] && !hasSkill(c, name))
+    if (dropped.length > 0) {
+      setChosen((prev) => {
+        const next = { ...prev }
+        for (const c of dropped) delete next[c.id]
+        return next
+      })
+    }
+    setUncheckNotice(uncheckedNotice(dropped.map((c) => c.name)))
   }
   function closeLaunch() {
     setShowLaunch(false)
   }
   function togglePlayer(id) {
+    const character = characters.find((c) => c.id === id)
+    if (!hasSkill(character, selectedSkill)) return
+    setUncheckNotice('')
     setChosen((c) => ({ ...c, [id]: !c[id] }))
   }
 
+  // Seuls les personnages en jeu qui possèdent la compétence sont visés (ticket 111).
   function concernedCharacterIds() {
-    const connectedIds = characters.filter((c) => c.connected).map((c) => c.id)
-    if (whoMode === 'all') return connectedIds
-    return connectedIds.filter((id) => chosen[id])
+    const ableIds = splitBySkill(characters, selectedSkill).able.map((c) => c.id)
+    if (whoMode === 'all') return ableIds
+    return ableIds.filter((id) => chosen[id])
   }
 
   async function sendRequest() {
     const concerned = concernedCharacterIds()
-    if (!selectedSkill || concerned.length === 0) return
+    if (!selectedSkill || concerned.length === 0 || sendingRequest) return
     setLaunchError('')
+    setSendingRequest(true)
     try {
       await api.createRequest({ skill: selectedSkill, malus, concernedCharacterIds: concerned })
       setShowLaunch(false)
       setRolling(false)
-    } catch {
-      setLaunchError('L’ordre n’a pas pu être transmis. Vérifiez votre connexion puis réessayez.')
+    } catch (err) {
+      setLaunchError(err?.status === 400 && err.message ? err.message : 'L’ordre n’a pas pu être transmis. Vérifiez votre connexion puis réessayez.')
+    } finally {
+      setSendingRequest(false)
     }
   }
 
@@ -482,13 +524,11 @@ export function useTableState() {
     return groupSkillsByCharacteristic(items).map((group) => ({
       characteristic: group.characteristic,
       characteristicName: group.characteristicName,
-      chips: group.items.map((skill) => ({ name: skill.name, isActive: skill.name === selectedSkill, select: () => setSelectedSkill(skill.name) })),
+      chips: group.items.map((skill) => ({ name: skill.name, owners: skill.owners, isActive: skill.name === selectedSkill, select: () => selectSkill(skill.name) })),
     }))
   }
-  const skillGroups = buildSkillGroupsWithChips(availableSkills)
-  // Same picker, one tab per player — useful once characters' grids diverge and
-  // the MJ wants "what can *this* player actually attempt" rather than the union.
-  const skillGroupsByCharacter = characters.map((c) => ({ id: c.id, name: c.name, groups: buildSkillGroupsWithChips(c.skills) }))
+  // Ticket 111 : une seule liste, celle des compétences de l'équipe en jeu.
+  const skillGroups = buildSkillGroupsWithChips(teamSkillList)
   const mySkillGroups = myCharacter
     ? groupSkillsByCharacteristic(myCharacter.skills).map((group) => ({
         characteristic: group.characteristic,
@@ -498,13 +538,18 @@ export function useTableState() {
     : []
   const malusOpts = MALUS_OPTIONS.map((m) => ({ label: m, isActive: m === malus, set: () => setMalus(malus === m ? null : m) }))
   const connectedCharacters = characters.filter((c) => c.connected)
-  const selectable = connectedCharacters.map((c) => ({
-    id: c.id,
-    name: c.name,
-    fictional: c.fictional,
-    isChosen: !!chosen[c.id],
-    toggle: () => togglePlayer(c.id),
-  }))
+  const selectable = connectedCharacters.map((c) => {
+    const able = hasSkill(c, selectedSkill)
+    return {
+      id: c.id,
+      name: c.name,
+      fictional: c.fictional,
+      disabled: !able,
+      isChosen: able && !!chosen[c.id],
+      toggle: () => togglePlayer(c.id),
+    }
+  })
+  const unableNames = connectedCharacters.filter((c) => !hasSkill(c, selectedSkill)).map((c) => c.name)
   const fictionalCharacters = characters.filter((c) => c.fictional)
   const connectedFictionalCount = connectedCharacters.filter((c) => c.fictional).length
 
@@ -542,7 +587,10 @@ export function useTableState() {
     mjResults: !!request,
     showLaunch,
     skillGroups,
-    skillGroupsByCharacter,
+    teamSkillCount: teamSkillList.length,
+    unableNames,
+    uncheckNotice,
+    sendingRequest,
     malusOpts,
     whoMode,
     setWhoAll: () => setWhoMode('all'),

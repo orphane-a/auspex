@@ -49,11 +49,8 @@ function launchTestTarget({ skill, malus }) {
     return { el: gmAction('Nouveau test'), hint: 'Nouveau test' }
   }
   const skills = field(modal, 1)
-  const chip = findButton(skills, '.chipb', (t) => t === skill)
-  if (!chip) {
-    const all = findButton(skills, '.skill-tab', (t) => t === 'Toutes')
-    if (all && !isActive(all)) return { el: all, hint: 'Toutes les compétences' }
-  }
+  // Ticket 111 : plus d'onglets, une seule liste ; la puce contient aussi « n sur m ».
+  const chip = findButton(skills, '.chipb', (t) => t === skill || (t.startsWith(skill) && /^\s*\d+ sur \d+$/.test(t.slice(skill.length))))
   if (chip && !isActive(chip)) return { el: chip, hint: skill }
   const malusField = field(modal, 2)
   const activeMalus = malusField && [...malusField.querySelectorAll('.chipb')].find(isActive)
