@@ -295,3 +295,27 @@ describe('POST /table/reset, ambiance (ticket 100)', () => {
   })
 })
 
+
+describe('POST /api/table/request, compétence requise (ticket 111)', () => {
+  it("refuse en 400 un ordre qui vise un personnage sans la compétence, sans créer de test", async () => {
+    const sansFouille = db.addCharacter({ name: 'Kael2', skills: [{ name: 'Perception', characteristic: 'Per', score: 30 }], fictional: true })
+    const ids = [byName('Djoko').id, sansFouille.id]
+    const { status, data } = await call('POST', '/table/request', { skill: 'Fouille', malus: null, concernedCharacterIds: ids })
+    expect(status).toBe(400)
+    expect(data.error).toBe("Un des joueurs choisis n'a pas cette compétence.")
+    expect(db.getTableState().request).toBeNull()
+    expect(db.getTableState().rolls).toEqual({})
+  })
+
+  it('refuse aussi un identifiant de personnage inconnu', async () => {
+    const { status } = await call('POST', '/table/request', { skill: 'Fouille', malus: null, concernedCharacterIds: [99999] })
+    expect(status).toBe(400)
+    expect(db.getTableState().request).toBeNull()
+  })
+
+  it('accepte un ordre dont tous les personnages visés possèdent la compétence', async () => {
+    const { status, data } = await call('POST', '/table/request', { skill: 'Fouille', malus: null, concernedCharacterIds: [byName('Djoko').id] })
+    expect(status).toBe(200)
+    expect(data.request.concernedCharacterIds).toEqual([byName('Djoko').id])
+  })
+})

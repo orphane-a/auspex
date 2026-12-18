@@ -1,15 +1,22 @@
-import { useState } from 'react'
-import { FictifBadge } from './Avatar.jsx'
+import { FictifBadge, Spinner } from './Avatar.jsx'
 import { CloseIcon, ErrorMsg } from './FocusParts.jsx'
-import { launchSummary, malusDisplay } from './explain.js'
+import { launchSummary, malusDisplay, whoAllHint } from './explain.js'
+
+// Icône « cercle barré » d'un personnage qui ne peut pas recevoir l'ordre (ticket 111).
+function NoIcon() {
+  return (
+    <svg className="no" aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
+      <circle cx="10" cy="10" r="8" />
+      <path d="M4.5 15.5l11-11" />
+    </svg>
+  )
+}
 
 // Modale « Ordonner un test » (ticket 99) : en tête et pied fixes, seul le corps défile,
-// le bouton « Transmettre l'ordre » reste toujours visible.
+// le bouton « Transmettre l'ordre » reste toujours visible. Ticket 111 : une seule liste,
+// les compétences de l'équipe en jeu ; les personnages sans la compétence sont grisés.
 export default function LaunchModal({ vals }) {
-  const [skillTab, setSkillTab] = useState('all')
-  const activeGroups =
-    skillTab === 'all' ? vals.skillGroups : vals.skillGroupsByCharacter.find((c) => c.id === skillTab)?.groups || []
-  const canSend = !!vals.selectedSkill && vals.concernedCount > 0
+  const canSend = !!vals.selectedSkill && vals.concernedCount > 0 && !vals.sendingRequest
 
   return (
     <div className="modal-overlay">
@@ -23,34 +30,28 @@ export default function LaunchModal({ vals }) {
         <div className="modal-body">
           <fieldset className="field">
             <legend>
-              <span className="n">1</span> Compétence à tester
+              <span className="n">1</span> Compétence à tester <span className="hint">Compétences de l'équipe en jeu.</span>
             </legend>
-            <div className="skill-tab-row">
-              <button type="button" className={`skill-tab ${skillTab === 'all' ? 'active' : ''}`} aria-pressed={skillTab === 'all'} onClick={() => setSkillTab('all')}>
-                Toutes
-              </button>
-              {vals.skillGroupsByCharacter.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  className={`skill-tab ${skillTab === c.id ? 'active' : ''}`}
-                  aria-pressed={skillTab === c.id}
-                  onClick={() => setSkillTab(c.id)}
-                >
-                  {c.name}
-                </button>
-              ))}
-            </div>
-            {activeGroups.length === 0 ? (
-              <p className="whoall-hint">Aucune compétence pour ce personnage.</p>
+            {vals.skillGroups.length === 0 ? (
+              <p className="whoall-hint">Aucun joueur en jeu, aucune compétence à proposer.</p>
             ) : (
-              activeGroups.map((group) => (
+              vals.skillGroups.map((group) => (
                 <div key={group.characteristic} className="char-group">
                   <p className="pick-group">{group.characteristicName}</p>
                   <div className="chips">
                     {group.chips.map((c) => (
-                      <button key={c.name} type="button" className={`chipb${c.isActive ? ' on' : ''}`} aria-pressed={c.isActive} onClick={c.select}>
+                      <button
+                        key={c.name}
+                        type="button"
+                        className={`chipb${c.isActive ? ' on' : ''}`}
+                        aria-pressed={c.isActive}
+                        aria-label={`${c.name}, ${c.owners} joueur${c.owners > 1 ? 's' : ''} sur ${vals.connectedCount}`}
+                        onClick={c.select}
+                      >
                         {c.name}
+                        <span className="cnt" aria-hidden="true">
+                          {c.owners} sur {vals.connectedCount}
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -85,22 +86,48 @@ export default function LaunchModal({ vals }) {
               </button>
             </div>
             {vals.whoMode === 'some' ? (
-              <div className="selectable-list">
-                {vals.selectable.map((p) => (
-                  <button key={p.id} type="button" className={`selectable-row ${p.isChosen ? 'chosen' : ''}`} aria-pressed={p.isChosen} onClick={p.toggle}>
-                    <span className={`checkbox ${p.isChosen ? 'chosen' : ''}`} aria-hidden="true" />
-                    <span className={`selectable-label ${p.isChosen ? 'chosen' : ''}`}>{p.name}</span>
-                    {p.fictional && <FictifBadge />}
-                  </button>
-                ))}
-              </div>
+              vals.selectable.length === 0 ? (
+                <p className="whoall-hint">Aucun joueur présent.</p>
+              ) : (
+                <div className="selectable-list">
+                  {vals.selectable.map((p) =>
+                    p.disabled ? (
+                      <button key={p.id} type="button" className="selectable-row off" disabled aria-disabled="true" aria-describedby={`why-${p.id}`}>
+                        <span className="checkbox off" aria-hidden="true">
+                          <NoIcon />
+                        </span>
+                        <span className="selectable-label">{p.name}</span>
+                        {p.fictional && <FictifBadge />}
+                        <span className="why" id={`why-${p.id}`}>
+                          N'a pas cette compétence
+                        </span>
+                      </button>
+                    ) : (
+                      <button key={p.id} type="button" className={`selectable-row ${p.isChosen ? 'chosen' : ''}`} aria-pressed={p.isChosen} onClick={p.toggle}>
+                        <span className={`checkbox ${p.isChosen ? 'chosen' : ''}`} aria-hidden="true" />
+                        <span className={`selectable-label ${p.isChosen ? 'chosen' : ''}`}>{p.name}</span>
+                        {p.fictional && <FictifBadge />}
+                      </button>
+                    ),
+                  )}
+                </div>
+              )
             ) : (
               <p className="whoall-hint">
-                Concerne toute l'équipe présente ({vals.connectedCount} joueur{vals.connectedCount > 1 ? 's' : ''}
-                {vals.connectedFictionalCount > 0 ? `, dont ${vals.connectedFictionalCount} fictif${vals.connectedFictionalCount > 1 ? 's' : ''}` : ''}).
+                {whoAllHint({
+                  ableCount: vals.connectedCount - vals.unableNames.length,
+                  unableNames: vals.unableNames,
+                  connectedCount: vals.connectedCount,
+                  fictionalCount: vals.connectedFictionalCount,
+                })}
               </p>
             )}
-            {vals.connectedFictionalCount > 0 && <p className="whoall-hint">Les personnages fictifs lancent leur jet automatiquement.</p>}
+            {vals.uncheckNotice && (
+              <p className="live-note" role="status">
+                {vals.uncheckNotice}
+              </p>
+            )}
+            {vals.concernedFictionalCount > 0 && <p className="whoall-hint">Les personnages fictifs lancent leur jet automatiquement.</p>}
           </fieldset>
         </div>
         <div className="modal-foot">
@@ -109,8 +136,15 @@ export default function LaunchModal({ vals }) {
             <p className="summary" aria-live="polite">
               {launchSummary({ skill: vals.selectedSkill, malus: vals.selectedMalus, count: vals.concernedCount, fictionalCount: vals.concernedFictionalCount })}
             </p>
-            <button type="button" className="btn" disabled={!canSend} onClick={vals.sendRequest}>
-              Transmettre l'ordre
+            <button type="button" className="btn" disabled={!canSend} aria-busy={vals.sendingRequest || undefined} onClick={vals.sendRequest}>
+              {vals.sendingRequest ? (
+                <>
+                  <Spinner />
+                  Transmission en cours
+                </>
+              ) : (
+                "Transmettre l'ordre"
+              )}
             </button>
           </div>
         </div>
