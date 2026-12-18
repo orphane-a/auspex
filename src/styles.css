@@ -4361,7 +4361,8 @@ html[data-ambiance] .stage-header::after {
   border-radius: var(--radius);
   box-shadow: 0 24px 60px var(--shadow);
 }
-.cw:focus {
+.cw:focus,
+.modal-sheet:focus {
   outline: none;
 }
 .cw:focus-visible {

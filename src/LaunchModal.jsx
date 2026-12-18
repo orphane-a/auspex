@@ -2,18 +2,21 @@ import { useState } from 'react'
 import { FictifBadge } from './Avatar.jsx'
 import { CloseIcon, ErrorMsg } from './FocusParts.jsx'
 import { launchSummary, malusDisplay } from './explain.js'
+import { useModalFocus } from './modalFocus.js'
 
 // Modale « Ordonner un test » (ticket 99) : en tête et pied fixes, seul le corps défile,
 // le bouton « Transmettre l'ordre » reste toujours visible.
 export default function LaunchModal({ vals }) {
   const [skillTab, setSkillTab] = useState('all')
+  // Échap ferme, le focus reste dans la modale (ticket 112).
+  const sheetRef = useModalFocus(vals.closeLaunch)
   const activeGroups =
     skillTab === 'all' ? vals.skillGroups : vals.skillGroupsByCharacter.find((c) => c.id === skillTab)?.groups || []
   const canSend = !!vals.selectedSkill && vals.concernedCount > 0
 
   return (
     <div className="modal-overlay">
-      <div className="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="h-launch-modal">
+      <div className="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="h-launch-modal" tabIndex={-1} ref={sheetRef}>
         <div className="modal-head">
           <h2 id="h-launch-modal">Ordonner un test</h2>
           <button type="button" className="close-x" onClick={vals.closeLaunch} aria-label="Fermer">
