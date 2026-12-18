@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  lastTestText,
   malusValue,
   malusDisplay,
   testThreshold,
@@ -158,5 +159,33 @@ describe('launchSummary', () => {
   it('accorde « de » devant une voyelle', () => {
     expect(testOf('Esquive')).toBe('test d’Esquive')
     expect(testOf('Fouille')).toBe('test de Fouille')
+  })
+})
+
+describe('lastTestText (ticket 115)', () => {
+  const t = { id: 7, skill: 'Fouille', successes: 1, received: 1, total: 2 }
+
+  it('indique un test en cours tant qu’un joueur n’a pas lancé', () => {
+    const r = lastTestText(t, { inProgress: true })
+    expect(r.title).toBe('Test en cours')
+    expect(r.text).toBe('Test de Fouille : 1 réussite sur 1 jet, en attente de 1 joueur')
+    expect(r.text).not.toContain('sans jet')
+  })
+
+  it('accorde le pluriel des joueurs en attente', () => {
+    const r = lastTestText({ ...t, successes: 0, total: 3 }, { inProgress: true })
+    expect(r.text).toBe('Test de Fouille : 0 réussite sur 1 jet, en attente de 2 joueurs')
+  })
+
+  it('garde le bilan « sans jet » une fois le test terminé', () => {
+    const r = lastTestText(t, { inProgress: false })
+    expect(r.title).toBe('Dernier test')
+    expect(r.text).toBe('Test de Fouille : 1 réussite sur 1 (1 sans jet)')
+  })
+
+  it('affiche un bilan complet quand tout le monde a lancé, même en cours', () => {
+    const r = lastTestText({ ...t, successes: 2, received: 2 }, { inProgress: true })
+    expect(r.title).toBe('Dernier test')
+    expect(r.text).toBe('Test de Fouille : 2 réussites sur 2')
   })
 })

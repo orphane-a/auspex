@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Avatar, { FictifBadge, Spinner } from './Avatar.jsx'
 import PvBar, { PvStatusBadge } from './PvBar.jsx'
 import LaunchModal from './LaunchModal.jsx'
-import { ATTACK_STEPS, attackStep, malusValue, testOf } from './explain.js'
+import { ATTACK_STEPS, attackStep, lastTestText, malusValue, testOf } from './explain.js'
 import { CloseIcon } from './FocusParts.jsx'
 
 // Tableau de bord MJ (ticket 99) : sur desktop, une grille qui tient dans la hauteur
@@ -294,17 +294,14 @@ function Recap({ vals }) {
   const t = vals.lastTest
   const lastAttack = vals.attackIsTerminal ? vals.attackOutcomeText : ''
   if (!t && !lastAttack) return null
+  // Le test est encore ouvert tant que la demande en cours est la même (ticket 115).
+  const testRecap = t ? lastTestText(t, { inProgress: vals.request?.id === t.id }) : null
   return (
     <section className="block recap" aria-labelledby="h-recap">
       <h2 id="h-recap" className="block-kicker">
-        {t ? 'Dernier test' : 'Dernière attaque'}
+        {testRecap ? testRecap.title : 'Dernière attaque'}
       </h2>
-      {t && (
-        <p>
-          {capitalize(testOf(t.skill))} : {t.successes} réussite{t.successes > 1 ? 's' : ''} sur {t.received}
-          {t.received < t.total ? ` (${t.total - t.received} sans jet)` : ''}
-        </p>
-      )}
+      {testRecap && <p>{testRecap.text}</p>}
       {lastAttack && (
         <p className={t ? 'small' : ''}>
           {t ? 'Dernière attaque : ' : ''}

@@ -151,6 +151,24 @@ export function testOf(skill) {
   return /^[AEIOUYÉÈH]/i.test(skill) ? `test d’${skill}` : `test de ${skill}`
 }
 
+// Encart « Dernier test » du MJ (ticket 115) : tant que le test est en cours et que des
+// joueurs n'ont pas lancé, on dit qu'on les attend au lieu d'afficher un bilan « sans jet ».
+export function lastTestText(t, { inProgress = false } = {}) {
+  const pending = t.total - t.received
+  const head = `${capitalizeFirst(testOf(t.skill))} : ${t.successes} réussite${t.successes > 1 ? 's' : ''} sur ${t.received}`
+  if (pending > 0 && inProgress) {
+    return {
+      title: 'Test en cours',
+      text: `${head} jet${t.received > 1 ? 's' : ''}, en attente de ${pending} joueur${pending > 1 ? 's' : ''}`,
+    }
+  }
+  return { title: 'Dernier test', text: pending > 0 ? `${head} (${pending} sans jet)` : head }
+}
+
+function capitalizeFirst(text) {
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : text
+}
+
 // Phrase de récapitulatif au pied de la modale « Ordonner un test ».
 export function launchSummary({ skill, malus, count, fictionalCount }) {
   if (!skill) return 'Choisissez une compétence.'
