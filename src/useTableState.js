@@ -13,7 +13,7 @@ import {
   attackOutcomeLabel,
   attackRollDegreeLabel,
 } from './gameLogic'
-import { testThreshold, rollSummary, armorCells } from './explain'
+import { testThreshold, rollSummary, armorCells, receivedRollsText } from './explain'
 import { useCombat } from './useCombat'
 
 const MY_CHARACTER_KEY = 'auspex.myCharacterId'
@@ -551,7 +551,7 @@ export function useTableState() {
     reqSkill: request ? request.skill : '',
     reqMalus: request ? request.malus : '',
     rollsList,
-    receivedText: `${received} / ${concernedCharacters.length} jets reçus`,
+    receivedText: receivedRollsText(received, concernedCharacters.length),
     mySkillGroups,
     characteristicTendencies: myCharacter ? characteristicTendencies(myCharacter.skills) : [],
     pScreenMain:
