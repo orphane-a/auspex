@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   malusValue,
+  receivedRollsText,
   malusDisplay,
   testThreshold,
   thresholdCalcText,
@@ -158,6 +159,21 @@ describe('launchSummary', () => {
   it('accorde « de » devant une voyelle', () => {
     expect(testOf('Esquive')).toBe('test d’Esquive')
     expect(testOf('Fouille')).toBe('test de Fouille')
+  })
+})
+
+// Ticket 119 : « jet reçu » au singulier quand un seul jet est attendu.
+describe('receivedRollsText', () => {
+  it('met « jet reçu » au singulier pour un seul jet attendu', () => {
+    expect(receivedRollsText(0, 1)).toBe('0 / 1 jet reçu')
+    expect(receivedRollsText(1, 1)).toBe('1 / 1 jet reçu')
+  })
+  it('garde le pluriel à partir de deux jets attendus', () => {
+    expect(receivedRollsText(0, 2)).toBe('0 / 2 jets reçus')
+    expect(receivedRollsText(1, 3)).toBe('1 / 3 jets reçus')
+  })
+  it('reste au singulier quand aucun jet n’est attendu', () => {
+    expect(receivedRollsText(0, 0)).toBe('0 / 0 jet reçu')
   })
 })
 
